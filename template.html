@@ -134,6 +134,56 @@ pre{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}
 .story-step.prior .story-actions{justify-self:start}
 .story-step.prior .story-actions button{background:transparent;min-height:26px;font-size:.81rem}
 @media(max-width:620px){.intro,.story{width:calc(100% - 24px)}.story-sides,.story .outcomes{grid-template-columns:1fr}}
+
+/* Technical details stay in the selected step and reflow the existing canvas. */
+.step-inspector{min-width:0;margin-top:8px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);display:grid;gap:15px;overflow-wrap:anywhere;scroll-margin-block:86px 16px}
+.step-inspector h4,.step-inspector h5,.step-inspector p{margin:0}
+.step-inspector h4{font-size:.96rem}
+.inspector-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.inspector-title h4{font-size:1.04rem}
+.inspector-title button{font-size:.84rem}
+.revision-notice{color:var(--sub);font-size:.84rem}
+.inspector-toggle{display:inline-flex;align-items:center;gap:5px}
+.inspector-toggle::after{content:'▾';font-size:.8em}
+.inspector-toggle[aria-expanded=true]::after{content:'▴'}
+.event-row>.step-inspector{grid-column:1/-1;grid-row:3;max-width:min(920px,100%);width:100%;margin-inline:auto}
+.inspect-section{display:grid;gap:8px;min-width:0}
+.inspect-section>input{width:min(100%,26rem)}
+.inspect-section .filters{margin:0}
+.inspect-section .compared-values{margin:0}
+.inspect-section .compared-values thead{background:var(--bg)}
+.inspect-section .compared-values th,.inspect-section .compared-values td{padding:7px}
+.inspect-section .compared-values th:first-child{width:37%}
+.inspect-mono{font: .84em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.inspect-field{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
+.inspect-schema{font-size:.8rem;margin-top:5px}
+.inspect-schema summary{font-weight:500;color:var(--sub)}
+.inspect-columns{display:grid;grid-template-columns:repeat(var(--revisions,2),minmax(0,1fr));gap:8px}
+.inspect-side,.inspect-delta,.mapping-card{min-width:0;border:1px solid var(--line);border-radius:7px;padding:9px;background:var(--plane)}
+.inspect-side{display:grid;gap:5px;align-content:start}
+.inspect-rev{color:var(--sub);font-size:.76rem;font-weight:700}
+.inspect-delta{border-inline-start:3px solid var(--modified);display:grid;gap:6px}
+.mapping-card{display:grid;gap:8px;padding:10px}
+.mapping-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px 12px;flex-wrap:wrap}
+.mapping-target{color:var(--sub)}
+.mapping-flow{display:grid;gap:0;min-width:0}
+@media(min-width:621px){@supports(grid-template-rows:subgrid){
+  .mapping-compare{grid-template-rows:auto repeat(3,auto);row-gap:0}
+  .mapping-compare>.inspect-side{grid-row:span 4;grid-template-rows:subgrid;row-gap:0}
+  .mapping-compare .mapping-flow{display:contents}
+}}
+.mapping-stage{display:grid;grid-template-columns:1.5rem minmax(0,1fr);gap:7px;padding:6px 0}
+.mapping-stage+.mapping-stage{border-top:1px solid var(--line)}
+.mapping-node{border:1px solid var(--line);border-radius:50%;width:1.45rem;height:1.45rem;text-align:center;color:var(--sub);font-size:.77rem;line-height:1.35rem}
+.mapping-stage .inspect-mono{margin:3px 0 0}
+.mapping-stage>div{min-width:0}
+.mapping-stage ul{list-style:none;padding:0;margin:3px 0 0;display:grid;gap:4px}
+.mapping-result{border-color:var(--accent);background:var(--active)}
+.inspect-context{display:grid;gap:6px}
+.inspect-context dl,.step-inspector dl{margin:4px 0}
+.inspect-context dt{font-weight:600}
+.inspect-context dd,.step-inspector dd{margin-inline-start:12px}
+@media(max-width:620px){.step-inspector{padding:9px}.inspect-columns{grid-template-columns:minmax(0,1fr)}.step-inspector .compared-values{font-size:.83rem}}
   </style>
 </head>
 <body>
@@ -371,6 +421,8 @@ if(typeof module!=='undefined')module.exports=Model;
   const sv=(tag,attrs={})=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
   let data, sk=true, feature, scenario, mode, comparison, schedule=[], position=0, zoom=1, pacing=1,timer=null, trigger=null;
   let error='', overlayWide=false;
+  let revisionCursor=null, revisionGap=false;
+  const revisionScroll=new Map(), tickMs=1600;
   view.setAttribute('role','region');
   try {
     const raw=$('demo-data').textContent.trim();
@@ -387,7 +439,7 @@ if(typeof module!=='undefined')module.exports=Model;
     runtime_verified:['Overené vykonaním','Runtime verified'],test_verified:['Overené spusteným testom','Test verified'],
     code_inferred:['Rekonštrukcia z kódu','Code reconstruction'],illustrative:['Ilustračný príklad','Illustrative'],unknown:['Neznáme','Unknown'],
     not_applicable:['Nevzťahuje sa','Not applicable'],present:['Prítomné','Present'],absent:['Chýba','Absent'],
-    synthetic:['Syntetické','Synthetic'],fixture:['Testovací vstup','Fixture'],observed:['Pozorované','Observed'],code_constant:['Konštanta v kóde','Code constant'],
+    synthetic:['Ukážková hodnota','Illustrative value'],fixture:['Testovací vstup','Fixture'],observed:['Pozorované','Observed'],code_constant:['Konštanta v kóde','Code constant'],
     public_request:['Verejný request','Public request'],public_response:['Verejná odpoveď','Public response'],
     integration_request:['Integračný request','Integration request'],integration_response:['Integračná odpoveď','Integration response'],
     state_change:['Zmena stavu','State transition'],calculation:['Výpočet','Calculation'],decision:['Rozhodnutie','Decision'],
@@ -431,18 +483,62 @@ if(typeof module!=='undefined')module.exports=Model;
     schedule=mode==='compare'?comparison.rows:scenario[mode].steps.map(x=>({[mode]:x}));
   }
   function reset(){
-    pause();closeOverlay(false);makeSchedule();position=0;view.scrollTo(0,0);drawControls();drawCanvas();
+    pause();closeOverlay(false);makeSchedule();
+    revisionCursor=null;revisionGap=false;revisionScroll.clear();
+    position=0;view.scrollTo(0,0);drawControls();drawCanvas();
+  }
+  function switchRevision(nextMode){
+    if(mode===nextMode)return;
+    const previousMode=mode, priorCurrent=canvas.querySelector('.story-step.current,.event-row.current[data-step]');
+    const pane=view.getBoundingClientRect();
+    const screenY=priorCurrent?.getBoundingClientRect().top??null;
+    const open=inlineDetail?.anchor;
+    const detailKey=open?.dataset.matchKey, detailRev=open?.dataset.detailRevision;
+    revisionScroll.set(mode,view.scrollLeft);
+    pause();
+    if(!revisionCursor&&position>0){
+      const ordered=mode==='compare'?(detailRev==='before'?['before','after']:['after','before']):[mode];
+      const keys=row=>ordered.map(r=>row?.[r]?.matchKey).filter(Boolean);
+      const selected=schedule[position-1];
+      revisionCursor={current:keys(selected),selected,prior:schedule.slice(0,position-1).reverse().flatMap(keys)};
+    }
+    mode=nextMode;makeSchedule();
+    const find=key=>schedule.findIndex(row=>(mode==='compare'?revs:[mode]).some(r=>row[r]?.matchKey===key));
+    const preferred=revisionCursor?.selected?.[mode]?.matchKey;
+    const matches=preferred?[preferred,...revisionCursor.current]:revisionCursor?.current;
+    const exact=matches?.map(find).find(i=>i>=0);
+    const prior=exact===undefined?revisionCursor?.prior.map(find).find(i=>i>=0):undefined;
+    position=(exact??prior??-1)+1;revisionGap=Boolean(revisionCursor&&exact===undefined);
+    for(const r of [...revs,'compare'])$(r)?.setAttribute('aria-pressed',mode===r);
+    drawCanvas();sync();
+    view.scrollLeft=revisionScroll.get(mode)??revisionScroll.get(previousMode)??0;
+    const current=canvas.querySelector('.story-step.current,.event-row.current[data-step]');
+    if(current&&screenY!==null){
+      const offset=Math.max(pane.top+65,Math.min(screenY,pane.bottom-145));
+      view.scrollTop+=current.getBoundingClientRect().top-offset;
+    }else if(!position)view.scrollTop=0;
+    if(detailKey&&!revisionGap){
+      const matching=[...canvas.querySelectorAll('.inspector-toggle')].filter(b=>b.dataset.matchKey===detailKey);
+      const target=matching.find(b=>b.dataset.detailRevision===detailRev)??matching[0];
+      target?.click();
+    }
+  }
+  function armPlayback(){
+    if(timer!==null)clearInterval(timer);
+    timer=setInterval(()=>setPosition(position+1,true),tickMs/pacing);sync();
   }
   function pause(){if(timer!==null){clearInterval(timer);timer=null;}sync();}
   function play(){
     if(!schedule.length)return;
     if(timer!==null){pause();return;}
     if(dialog.open)closeOverlay();
+    closeStepDetail();
     if(position===schedule.length)setPosition(0);
-    timer=setInterval(()=>setPosition(position+1,true),900/pacing);sync();
+    armPlayback();
   }
   function setPosition(n,follow=false) {
     closeOverlay(false);
+    revisionCursor=null;revisionGap=false;
     position=Math.max(0,Math.min(n,schedule.length));
     if(position===schedule.length)pause();
     drawCanvas();sync();
@@ -489,7 +585,7 @@ if(typeof module!=='undefined')module.exports=Model;
     }
     const modes=el('div','revisions');modes.setAttribute('role','group');modes.setAttribute('aria-label',t('Revízia','Revision'));
     for(const m of [...revs,'compare']){
-      const b=ctl(modes,m,msg(m),()=>{if(mode!==m){mode=m;reset();}});b.setAttribute('aria-pressed',mode===m);
+      const b=ctl(modes,m,msg(m),()=>switchRevision(m));b.setAttribute('aria-pressed',mode===m);
     }
     top.append(modes);
     ctl(bottom,'reset',t('Na začiatok','Reset'),()=>manual(0),'|◀');
@@ -501,7 +597,13 @@ if(typeof module!=='undefined')module.exports=Model;
     const progress=el('output');progress.id='progress';bottom.append(progress);
     const speed=el('select');speed.id='speed';speed.setAttribute('aria-label',t('Rýchlosť prehrávania','Playback speed'));
     for(const x of [.5,1,1.5,2]){const o=el('option',null,x+'×');o.value=x;speed.append(o);}speed.value=pacing;
-    speed.onchange=()=>{pacing=Number(speed.value);if(timer!==null){pause();play();}};bottom.append(speed);
+    speed.title=t('Tempo automatického prehrávania','Automatic playback speed');
+    speed.onchange=()=>{
+      const next=Number(speed.value);
+      if(![.5,1,1.5,2].includes(next)||next===pacing)return;
+      pacing=next;
+      if(timer!==null)armPlayback();
+    };bottom.append(speed);
     const z=el('span','zoom');bottom.append(z);
     ctl(z,'zoom-out',t('Oddialiť','Zoom out'),()=>setZoom(zoom-.15),'−');
     ctl(z,'fit',t('Prispôsobiť plátno','Fit canvas'),()=>fit(),'Fit');
@@ -542,7 +644,7 @@ if(typeof module!=='undefined')module.exports=Model;
     h.append(columns);return h;
   }
   function drawCanvas(){
-    canvas.replaceChildren();setZoom(zoom);
+    closeStepDetail();canvas.replaceChildren();setZoom(zoom);
     if(!data){canvas.append(el('div','empty',error?t('Neplatné dáta: ','Invalid data: ')+error:t('Šablóna je pripravená pre dáta dema 2.0.','This template is ready for demo data 2.0.')));return;}
     const currentRevs=mode==='compare'?revs:[mode];
     const scene=el('div','scene-top');canvas.append(scene);
@@ -553,9 +655,16 @@ if(typeof module!=='undefined')module.exports=Model;
     if(position>0)scene.append(add(el('details','legend-menu'),el('summary',null,t('Legenda','Legend')),legend));
     const wide=el('span',null,t('↔ Posúvaj plátno vodorovne','↔ Scroll canvas horizontally'));
     wide.id='wide-hint';wide.hidden=true;scene.append(wide);
+    if(revisionGap){
+      const notice=el('span','revision-notice',position
+        ?t('Tento krok v tejto verzii nie je. Zobrazený je najbližší predchádzajúci krok.','This step is not in this revision. Showing the nearest preceding step.')
+        :t('Tento krok v tejto verzii nie je.','This step is not in this revision.'));
+      notice.setAttribute('role','status');scene.append(notice);
+    }
     const canStart=schedule.length>0&&position===0;
     if(canStart){canvas.append(intro(currentRevs));return;}
-    if(mode==='compare'&&!comparison.split&&schedule.length){renderStory();return;}
+    const naturalStory=!comparison.split&&(mode==='compare'||actorsFor(mode).length<=8);
+    if(naturalStory&&schedule.length){renderStory(currentRevs);return;}
     if(mode==='compare'&&comparison.split)scene.append(el('span',null,t('Kroky zmenili poradie. Obe verzie si zachovávajú vlastné poradie.','Steps changed order. Each revision keeps its own sequence.')));
     const seq=el('div','seq '+(mode==='compare'?'compare':'single'));canvas.append(seq);
     const actors={};for(const [i,rev] of currentRevs.entries()){
@@ -647,9 +756,9 @@ if(typeof module!=='undefined')module.exports=Model;
     if(choices.length>10){c.tabIndex=0;c.setAttribute('aria-label',t('Bezprostredné alternatívy','Immediate alternatives'));}
     parent.append(c,button(t('Zobraziť vetvy','Show branches'),e=>showGraph(e.currentTarget,rev,s)));
   }
-  function renderStory(){
+  function renderStory(shown){
     const story=el('section','story');
-    const participants=roster(revs);
+    const participants=roster(shown);
     participants.className='story-participants story-roster';story.append(participants);
     const history=el('ol','story-steps');story.append(history);
     for(let i=0;i<position;i++){
@@ -661,7 +770,7 @@ if(typeof module!=='undefined')module.exports=Model;
       if(current)item.setAttribute('aria-current','step');
       const heading=el(current?'h2':'h3','story-step-title',step.businessLabel||step.title);
       const meta=add(el('div','story-meta'),el('span',null,t('Krok ','Step ')+(i+1)+' / '+schedule.length),mark(step.change));
-      if(!b||!a)meta.append(chip(b?t('Len pred zmenou','Before only'):t('Len po zmene','After only')));
+      if(shown.length===2&&(!b||!a))meta.append(chip(b?t('Len pred zmenou','Before only'):t('Len po zmene','After only')));
       if(current){item.append(meta,heading);}else item.append(add(el('div','story-meta'),el('span',null,String(i+1)),heading,mark(step.change)));
       if(current){
         const groups=Model.fields([b,a]);
@@ -675,8 +784,10 @@ if(typeof module!=='undefined')module.exports=Model;
           b.operation.httpStatus===a.operation.httpStatus&&b.businessStatus===a.businessStatus&&b.technicalStatus===a.technicalStatus&&
           b.parallelGroup===a.parallelGroup&&JSON.stringify(quickFacts(b))===JSON.stringify(quickFacts(a))&&
           !(['state_change','calculation'].includes(b.type)&&b.description!==a.description);
-        if(same){
-          item.append(briefStep(step),el('span','meta',t('Spoločný krok pre obe verzie','Shared step across both revisions')));
+        if(same||shown.length===1){
+          item.append(briefStep(step));
+          if(same)item.append(el('span','meta',t('Spoločný krok pre obe verzie','Shared step across both revisions')));
+          if(shown.length===1)branchChoices(rev,step,item);
           if(quickFacts(step).length)item.append(add(el('div','chips'),...quickFacts(step).map(chip)));
           if(['state_change','calculation'].includes(step.type))item.append(el('div',null,step.description));
         }else{
@@ -701,12 +812,12 @@ if(typeof module!=='undefined')module.exports=Model;
         const next=button(label,()=>advanceStory(position+1),label+' →');
         next.className='intro-start story-next';actions.append(next);
       }
-      actions.append(button(t('Detail kroku','Step details'),e=>showStep(e.currentTarget,step,rev,[b,a]),t('Technické detaily','Technical details')));
+      actions.append(detailToggle(step,rev,[b,a],item));
       item.append(actions);history.append(item);
     }
     if(position===schedule.length){
       const o=el('div','outcomes');
-      for(const rev of revs){
+      for(const rev of shown){
         const r=scenario[rev],x=r.outcome;
         const card=add(el('article','outcome'),el('h3',null,msg(rev)+' · '+msg(x.status)),el('strong',null,x.label),el('div','meta',x.description),factList(x.data));
         if(x.evidenceIds.length)card.append(button(t('Dôkazy výsledku','Outcome evidence'),e=>panel(t('Dôkazy výsledku','Outcome evidence'),e.currentTarget,()=>evidenceList(x.evidenceIds,rev))));
@@ -777,14 +888,22 @@ if(typeof module!=='undefined')module.exports=Model;
     const tag=changes.slice(0,3).filter(c=>cnt[c]).map(c=>symbols[c]+cnt[c]).join(' · ');
     const scopes=[...new Set(groups.map(g=>msg(g.scope)))].join(' / ');
     if(scopes&&tag)actions.append(el('span','meta',scopes+' · '+tag));
-    actions.append(button(t('Detail kroku','Step details'),e=>showStep(e.currentTarget,x,rev,match),t('Detail','Details')));
+    actions.append(detailToggle(x,rev,match,row));
     if(current&&x.decision?.nodeId&&feature.branchGraph[rev])actions.append(button(t('Zobraziť vetvy','Show branches'),e=>showGraph(e.currentTarget,rev,x)));
     main.append(actions);row.append(main);return row;
   }
+  function originDisclosure(entries){
+    return entries.length?detailsBox(t('Pôvod hodnôt','Value origins'),add(el('ul'),...entries.map(([label,origin])=>el('li',null,label+' · '+msg(origin))))):null;
+  }
   function factList(items){
-    const d=el('dl');
-    for(const f of items){add(d,el('dt',null,f.label+' · '+f.name),add(el('dd'),f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value),el('aside','meta',msg(f.origin)+(f.description?' · '+f.description:''))));}
-    return d;
+    const d=el('dl'), origins=[];
+    for(const f of items){
+      const label=f.label===f.name?f.name:f.label+' · '+f.name;
+      origins.push([label,f.origin]);
+      add(d,el('dt',null,label),add(el('dd'),f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value),
+        f.description?el('span','meta',' · '+f.description):null));
+    }
+    return origins.length?add(el('div'),d,originDisclosure(origins)):d;
   }
   function evidenceList(ids,rev){
     const section=el('div');
@@ -869,23 +988,73 @@ if(typeof module!=='undefined')module.exports=Model;
       list.scrollTop=Math.max(0,item.bottom-scroll.bottom+6);
     }
   }
+  let inlineDetail=null, inspectorId=0;
+  function closeStepDetail(restore=false){
+    if(!inlineDetail)return;
+    const {anchor,section,scroll}=inlineDetail;inlineDetail=null;
+    section.remove();anchor.setAttribute('aria-expanded','false');
+    if(restore&&anchor.isConnected){anchor.focus({preventScroll:true});view.scrollTop=scroll;}
+  }
+  function detailToggle(step,rev,match,host){
+    const text=t('Technické detaily','Technical details');
+    const id='step-inspector-'+(++inspectorId);
+    const anchor=button(t('Detail kroku','Step details'),()=>{
+      if(inlineDetail?.anchor===anchor){closeStepDetail(true);return;}
+      closeStepDetail();pause();
+      const section=el('section','step-inspector');section.id=id;
+      const title=el('h4',null,text);title.id=id+'-title';
+      section.setAttribute('aria-labelledby',title.id);
+      section.append(add(el('div','inspector-title'),title,button(t('Zbaliť detail','Collapse details'),()=>closeStepDetail(true))));
+      host.append(section);anchor.setAttribute('aria-expanded','true');
+      inlineDetail={anchor,section,scroll:view.scrollTop};
+      showStep(section,step,rev,match);
+      const box=section.getBoundingClientRect(),pane=view.getBoundingClientRect();
+      const primary=section.querySelector('.mapping-card,.inspect-section,.inspect-columns')??section;
+      const lastOutput=primary.querySelector('.mapping-result');
+      const target=lastOutput??primary;
+      const low=target.getBoundingClientRect().bottom-(pane.bottom-16);
+      const safeTop=pane.top+(host.classList.contains('event-row')?86:14);
+      const canMove=box.top-safeTop;
+      if(canMove<0)view.scrollTop+=canMove;
+      else if(low>0)view.scrollTop+=Math.min(low,canMove);
+    },text);
+    anchor.className='inspector-toggle';
+    anchor.dataset.matchKey=step.matchKey;anchor.dataset.detailRevision=rev;
+    anchor.setAttribute('aria-expanded','false');anchor.setAttribute('aria-controls',id);
+    return anchor;
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&inlineDetail&&!dialog.open){
+      e.preventDefault();e.stopPropagation();closeStepDetail(true);
+    }
+  },true);
   function fieldSide(side){
     const c=el('div');
     if(side.presence!=='present')return add(c,el('span','meta',msg(side.presence)));
     c.append(side.origin==='unknown'?el('span','meta',msg('unknown')):value(side.value));
     const clauses=[side.type,side.required===null?null:side.required?t('Povinné','Required'):t('Nepovinné','Optional'),
       ...side.constraints,side.source,msg(side.origin)].filter(Boolean);
-    if(clauses.length)c.append(el('div','meta',clauses.join(' · ')));
+    if(clauses.length){
+      const schema=detailsBox(t('Typ a pôvod','Type and origin'),el('div','meta',clauses.join(' · ')));
+      schema.className='inspect-schema';c.append(schema);
+    }
     return c;
   }
   function detailsBox(label,content,opened=false){
     const d=el('details');d.open=opened;d.append(el('summary',null,label),content);return d;
   }
+  function inspectColumns(nodes){
+    const columns=add(el('div','inspect-columns'),...nodes);
+    columns.style.setProperty('--revisions',nodes.length);return columns;
+  }
   function fieldsPanel(groups,shown){
-    const sec=el('section');sec.append(el('h3',null,t('Polia','Fields')));
+    const all=groups.flatMap(g=>g.fields), changed=all.filter(f=>f.change!=='unchanged').length;
+    const sec=add(el('section','inspect-section'),el('h4',null,t('Polia','Fields')),
+      el('p','meta',t('Zmenené polia: ','Changed fields: ')+changed+' / '+all.length));
     const search=searchBox(t('Vyhľadať pole alebo cestu','Find field or path'));
-    const filters=el('div','filters'),list=el('div');
-    let filter='all';
+    const filters=el('div','filters'),list=el('div'),status=el('p','meta');
+    status.setAttribute('role','status');
+    let filter=shown.length===2&&changed&&changed<all.length?'changed':'all';
     function update(){
       list.replaceChildren();let visible=0;
       for(const g of groups){
@@ -900,94 +1069,145 @@ if(typeof module!=='undefined')module.exports=Model;
         table.append(add(el('thead'),head));
         const tbody=el('tbody');table.append(tbody);
         for(const f of hits){
-          const th=el('th');th.scope='row';th.append(el('div',null,f.path),el('small','meta',f.label),el('br'),mark(f.change));
-          const tr=add(el('tr'),th,...shown.map(rev=>add(el('td'),fieldSide(f[rev]))));
-          if(f.evidenceIds.length){
-            const td=tr.lastElementChild;
-            td.append(detailsBox(t('Dôkazy','Evidence'),evidenceList(f.evidenceIds,shown.length===1?shown[0]:undefined)));
-          }
-          tbody.append(tr);
+          const th=el('th');th.scope='row';
+          th.append(el('code','inspect-mono',f.path));
+          if(f.label!==f.path)th.append(el('div','meta',f.label));
+          th.append(add(el('div','inspect-field'),mark(f.change)));
+          if(f.evidenceIds.length)th.append(detailsBox(t('Dôkazy','Evidence'),evidenceList(f.evidenceIds,shown.length===1?shown[0]:undefined)));
+          const cells=shown.map(rev=>{
+            const td=add(el('td'),fieldSide(f[rev]));
+            if(f.change!=='unchanged'&&rev==='after'&&f[rev].presence==='present')td.className='mapping-result';
+            return td;
+          });
+          tbody.append(add(el('tr'),th,...cells));
         }
         list.append(detailsBox(g.label+' · '+msg(g.scope)+' · '+hits.length+'/'+g.fields.length,table,!!search.value.trim()||list.childNodes.length===0));
       }
-      if(!visible)list.append(el('p','meta',t('Žiadne zodpovedajúce polia.','No matching fields.')));
+      status.textContent=visible?t('Zobrazené polia: ','Fields shown: ')+visible+' / '+all.length:t('Žiadne zodpovedajúce polia.','No matching fields.');
       for(const b of filters.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
     }
-    const all=groups.flatMap(g=>g.fields);
     for(const c of ['all','changed','added','modified','removed']){
       const count=all.filter(x=>c==='all'||(c==='changed'?x.change!=='unchanged':x.change===c)).length;
+      if(!count&&c!=='all')continue;
       const label=c==='all'?t('Všetky','All'):c==='changed'?t('Len zmeny','Changes only'):msg(c);
       const b=button(label+' · '+count,()=>{filter=c;update();});b.dataset.filter=c;filters.append(b);
     }
-    filters.append(button(t('Rozbaliť skupiny','Expand groups'),()=>{for(const d of list.children)if(d.tagName==='DETAILS')d.open=true;}),
-      button(t('Zbaliť skupiny','Collapse groups'),()=>{for(const d of list.children)if(d.tagName==='DETAILS')d.open=false;}));
-    sec.append(search,filters,list);search.oninput=update;update();return sec;
+    if(groups.length>1)filters.append(button(t('Rozbaliť skupiny','Expand groups'),()=>{for(const d of list.children)d.open=true;}),
+      button(t('Zbaliť skupiny','Collapse groups'),()=>{for(const d of list.children)d.open=false;}));
+    sec.append(search,filters,status,list);search.oninput=()=>{if(search.value.trim())filter='all';update();};update();return sec;
   }
   function mappingPanel(maps,shown){
-    const sec=el('section');sec.append(el('h3',null,t('Mapovanie integrácie','Integration mappings')));
+    const sec=add(el('section','inspect-section'),el('h4',null,t('Integračné mapovanie','Integration mappings')));
     const search=searchBox(t('Vyhľadať zdroj alebo cieľ','Find source or target'));
-    const list=el('div');sec.append(search,list);
+    const list=el('div','inspect-section');if(maps.length>1)sec.append(search);sec.append(list);
+    function stage(n,title,content,result=false){
+      const node=el('span','mapping-node',String(n));node.setAttribute('aria-hidden','true');
+      return add(el('div','mapping-stage'+(result?' mapping-result':'')),node,add(el('div'),el('h5',null,title),content));
+    }
     function side(m,rev){
-      const s=m[rev],block=add(el('section'),el('h4',null,msg(rev)));
-      if(s===null){block.append(el('p','meta',t('Mapovanie na tejto strane nie je dodané.','Mapping not supplied on this side.')));return block;}
+      const s=m[rev],block=add(el('section','inspect-side'),el('h5','inspect-rev',msg(rev)));
+      if(s===null){block.append(el('p','meta',t('Bez mapovania v tejto verzii.','No mapping in this revision.')));return block;}
       const sources=el('ul');
       for(const f of s.sources){
         const actor=feature.participants.find(x=>x.id===f.participantId);
-        sources.append(add(el('li'),el('span',null,(actor?actor.label+' · ':'')+f.path+' = '),
-          f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value),el('small','meta',' · '+msg(f.origin))));
+        sources.append(add(el('li'),actor?el('span','meta',actor.label+' · '):null,
+          el('code','inspect-mono',f.path),el('span',null,' = '),
+          f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value)));
       }
-      return add(block,el('strong',null,t('Zdroj','Source')),sources,
-        el('strong',null,t('↓ Transformácia','↓ Transformation')),el('p',null,s.expression??msg('unknown')),
-        el('strong',null,t('↓ Cieľ','↓ Target')+' · '+m.targetPath),add(el('div'),s.origin==='unknown'?el('span',null,msg('unknown')):value(s.result),el('small','meta',' · '+msg(s.origin))));
+      return add(block,add(el('div','mapping-flow'),
+        stage(1,t('Zdroj','Source'),sources.childNodes.length?sources:el('p','meta',t('Zdroj nie je doložený.','No source supplied.'))),
+        stage(2,t('Pravidlo','Rule'),el('div','inspect-mono',s.expression??msg('unknown'))),
+        stage(3,t('Výsledná hodnota','Output value'),add(el('div','inspect-mono'),
+          s.origin==='unknown'?el('span',null,msg('unknown')):value(s.result)),rev==='after'&&m.change!=='unchanged')));
     }
     function update(){
       list.replaceChildren();
       for(const m of maps){
         const values=[m.label,m.targetPath,...shown.flatMap(r=>(m[r]?.sources??[]).map(x=>x.path))];
         if(!filterText(search.value,values))continue;
-        const block=add(el('div'),mark(m.change),...shown.map(r=>side(m,r)),detailsBox(t('Dôkazy','Evidence'),evidenceList(m.evidenceIds,shown.length===1?shown[0]:undefined)));
-        list.append(detailsBox(m.label+' · '+m.targetPath,block,!!search.value.trim()||maps.length===1));
+        const block=add(el('article','mapping-card'),
+          add(el('div','mapping-head'),el('h5',null,m.label),mark(m.change)),
+          add(el('div','mapping-target'),el('span','meta',t('Cieľové pole: ','Target field: ')),el('code','inspect-mono',m.targetPath)),
+          inspectColumns(shown.map(r=>side(m,r))));
+        if(shown.length===2)block.lastElementChild.classList.add('mapping-compare');
+        const origins=shown.flatMap(r=>{
+          const v=m[r];if(!v)return [];
+          const rev=msg(r)+' · ';
+          return [...v.sources.map(f=>[rev+f.path,f.origin]),[rev+m.targetPath,v.origin]];
+        });
+        const provenance=originDisclosure(origins);
+        if(provenance)block.append(provenance);
+        if(m.evidenceIds.length)block.append(detailsBox(t('Dôkazy mapovania','Mapping evidence'),evidenceList(m.evidenceIds,shown.length===1?shown[0]:undefined)));
+        list.append(maps.length===1||search.value.trim()?block:detailsBox(m.label+' · '+m.targetPath,block,list.childNodes.length===0));
       }
       if(!list.childNodes.length)list.append(el('p','meta',t('Žiadne zodpovedajúce mapovania.','No matching mappings.')));
     }
     search.oninput=update;update();return sec;
   }
-  function showStep(anchor,step,rev,match){
+  function showStep(p,step,rev,match){
     const both=mode==='compare'&&match.every(Boolean), other=rev==='before'?'after':'before';
     const paired=comparison[other==='before'?'seenBefore':'seenAfter'].has(step.matchKey);
     const shown=both||mode==='compare'&&!paired?revs:[rev];
     const steps=both?match:[step], canSeeComparison=shown.length===2;
-    panel(step.title,anchor,p=>{
-      if(mode==='compare'&&!canSeeComparison)p.append(el('p','meta',t('Druhá revízia tento krok ešte nedosiahla.','The other revision has not reached this step yet.')));
-      const ids=steps.flatMap(x=>x.evidenceIds);
-      const groups=Model.fields(steps),maps=Model.mappings(steps);
-      if(groups.length)p.append(fieldsPanel(groups,shown));
-      if(maps.length)p.append(mappingPanel(maps,shown));
-      for(const r of shown){
-        const s=r===rev?step:match[revs.indexOf(r)];
-        if(!s){p.append(el('p','meta',msg(r)+': '+t('Bez náprotivku','No counterpart')));continue;}
-        const list=el('div');
-        add(list,el('p',null,s.description),el('div','meta',[msg(s.type),msg(s.evidenceLevel),s.operation.method,s.operation.path].filter(Boolean).join(' · ')));
-        if(s.operation.durationMs!==null)list.append(el('p',null,t('Zmerané trvanie','Measured duration')+': '+s.operation.durationMs+' ms'));
-        if(s.decision?.expression!==null&&s.decision)list.append(el('pre',null,s.decision.expression));
-        for(const [name,items] of [['Request',s.request],['Response',s.response],[t('Fakty','Facts'),s.facts]])if(items.length)list.append(detailsBox(name,factList(items)));
-        const notes=scenario[r].notes;if(notes.length)list.append(detailsBox(t('Poznámky k revízii','Revision notes'),add(el('ul'),...notes.map(n=>el('li',null,n)))));
-        p.append(detailsBox((mode==='compare'?msg(r)+' · ':'')+t('Technické údaje','Technical details'),list,!groups.length&&!maps.length));
+    const source=r=>r===rev?step:match[revs.indexOf(r)];
+    if(mode==='compare'&&!canSeeComparison)p.append(el('p','meta',t('Druhá revízia tento krok ešte nedosiahla.','The other revision has not reached this step yet.')));
+    const ids=steps.flatMap(x=>x.evidenceIds);
+    const groups=Model.fields(steps),maps=Model.mappings(steps);
+    if(maps.length)p.append(mappingPanel(maps,shown));
+    if(groups.length)p.append(fieldsPanel(groups,shown));
+    const decision=steps.some(s=>s.decision);
+    if(decision){
+      p.append(add(el('section','inspect-section'),el('h4',null,t('Rozhodovacie pravidlo','Decision rule')),
+        inspectColumns(shown.map(r=>{
+          const s=source(r);
+          const card=add(el('div','inspect-side'),el('h5','inspect-rev',msg(r)));
+          if(!s)return add(card,el('p','meta',t('Tento krok tu nie je.','No corresponding step.')));
+          if(!s.decision)return add(card,el('p','meta',t('Bez rozhodovacieho pravidla.','No decision rule.')));
+          return add(card,el('p',null,s.decision.rule),
+            s.decision.expression===null?null:el('div','inspect-mono',s.decision.expression));
+        }))));
+    }
+    const showRaw=!groups.length&&!maps.length&&!decision;
+    function context(s,r,name=msg(r)){
+      const block=add(el('section','inspect-side inspect-context'),el('h5','inspect-rev',name));
+      if(!s)return add(block,el('p','meta',t('Tento krok tu nie je.','No corresponding step.')));
+      const call=[s.operation.method,s.operation.path].filter(Boolean).join(' ');
+      if(call)block.append(el('code','inspect-mono',call));
+      if(s.description)block.append(el('p',null,s.description));
+      block.append(el('div','meta',[msg(s.type),msg(s.evidenceLevel),s.operation.httpStatus===null?'':'HTTP '+s.operation.httpStatus].filter(Boolean).join(' · ')));
+      if(s.operation.durationMs!==null)block.append(el('p',null,t('Zmerané trvanie','Measured duration')+': '+s.operation.durationMs+' ms'));
+      for(const [name,items] of [[t('Vstup','Request'),s.request],[t('Odpoveď','Response'),s.response],[t('Fakty','Facts'),s.facts]]){
+        if(!items.length)continue;
+        if(showRaw)block.append(add(el('div'),el('h5',null,name),factList(items)));
+        else block.append(detailsBox(name,factList(items)));
       }
-      if(scenario.inputs.length)p.append(detailsBox(t('Spoločné vstupy','Shared inputs'),factList(scenario.inputs)));
-      if(canSeeComparison){
-        const diffs=scenario.diffs.filter(d=>{
-          if(!d[rev+'StepIds'].includes(step.id)&&!(both&&d[other+'StepIds'].includes(match[revs.indexOf(other)].id)))return false;
-          return revs.every(r=>d[r+'StepIds'].every(id=>schedule.slice(0,position).some(row=>row[r]?.id===id)));
-        });
-        if(diffs.length){
-          const dl=el('div');
-          for(const d of diffs)dl.append(detailsBox(d.label,add(el('div'),mark(d.kind),el('p',null,d.description),el('b',null,msg('before')),value(d.beforeValue),el('b',null,msg('after')),value(d.afterValue),evidenceList(d.evidenceIds))));
-          p.append(detailsBox(t('Rozdiely scenára','Scenario changes'),dl));
-        }
+      const notes=scenario[r].notes;if(notes.length)block.append(detailsBox(t('Poznámky k revízii','Revision notes'),add(el('ul'),...notes.map(n=>el('li',null,n)))));
+      return block;
+    }
+    function commonData(s,r){
+      if(!s)return null;
+      return [s.type,s.description,s.operation,s.evidenceLevel,s.request,s.response,s.facts,scenario[r].notes];
+    }
+    const shared=both&&JSON.stringify(commonData(source('before'),'before'))===JSON.stringify(commonData(source('after'),'after'));
+    const raw=inspectColumns(shared?[context(step,rev,t('Rovnaké pred aj po','Same before and after'))]:shown.map(r=>context(source(r),r)));
+    if(showRaw)p.append(raw);
+    else p.append(detailsBox(t('Údaje kroku a poznámky','Step data and notes'),raw));
+    if(scenario.inputs.length)p.append(detailsBox(t('Spoločné vstupy','Shared inputs'),factList(scenario.inputs)));
+    if(canSeeComparison){
+      const diffs=scenario.diffs.filter(d=>{
+        if(!d[rev+'StepIds'].includes(step.id)&&!(both&&d[other+'StepIds'].includes(match[revs.indexOf(other)].id)))return false;
+        return revs.every(r=>d[r+'StepIds'].every(id=>schedule.slice(0,position).some(row=>row[r]?.id===id)));
+      });
+      if(diffs.length){
+        const list=el('div','inspect-section');
+        for(const d of diffs)list.append(add(el('article','inspect-delta'),
+          add(el('div','mapping-head'),el('h5',null,d.label),mark(d.kind)),el('p','meta',d.description),
+          inspectColumns(revs.map(r=>add(el('div','inspect-side'),el('h5','inspect-rev',msg(r)),value(d[r+'Value'])))),
+          d.evidenceIds.length?detailsBox(t('Dôkazy rozdielu','Change evidence'),evidenceList(d.evidenceIds)):null));
+        p.append(add(el('section','inspect-section'),el('h4',null,t('Rozdiely scenára','Scenario changes')),list));
       }
-      p.append(detailsBox(t('Dôkazy kroku','Step evidence'),evidenceList(ids,canSeeComparison?undefined:rev)));
-    },true);
+    }
+    if(ids.length)p.append(detailsBox(t('Dôkazy kroku','Step evidence'),evidenceList(ids,canSeeComparison?undefined:rev)));
   }
   function showGraph(anchor,rev,step){
     const graph=feature.branchGraph[rev], r=scenario[rev], selected=new Set(r.branchPath);
