@@ -209,9 +209,14 @@ with tempfile.TemporaryDirectory() as temp:
             capture(page, dims, "09-guided-start")
             page.get_by_role("button", name="Ukázať prvý krok").click()
             expect(page.get_by_role("heading", name="Klient zadá platbu")).to_have_count(1)
-            expect(page.get_by_role("button", name="Ďalší krok")).to_be_focused()
+            expect(page.locator(".story-next")).to_be_focused()
+            expect(page.locator(".story-step.current").get_by_text("POST /transfers", exact=False)).to_have_count(0)
             expect(page.locator("[data-story-step]")).to_have_count(1)
             capture(page, dims, "10-guided-first-step")
+            page.locator(".story-next").click()
+            expect(page.get_by_role("heading", name="Backend si vyžiada denný limit")).to_be_visible()
+            expect(page.get_by_text("Systém vráti limit", exact=True)).to_have_count(0)
+            expect(page.locator(".story-next")).to_be_focused()
             assert not requests, requests
             assert not failures, failures
             page.close()

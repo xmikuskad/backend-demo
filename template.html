@@ -129,7 +129,10 @@ pre{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}
 .story-side strong{color:var(--sub);font-size:.8rem}
 .story .outcomes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .story .outcome{margin:0}
+.story-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.story-actions .intro-start{min-height:36px;padding:5px 10px}
 .story-step.prior .story-actions{justify-self:start}
+.story-step.prior .story-actions button{background:transparent;min-height:26px;font-size:.81rem}
 @media(max-width:620px){.intro,.story{width:calc(100% - 24px)}.story-sides,.story .outcomes{grid-template-columns:1fr}}
   </style>
 </head>
@@ -593,7 +596,7 @@ if(typeof module!=='undefined')module.exports=Model;
   }
   function intro(activeRevs){
     const block=el('section','intro');
-    const start=button(t('Ukázať prvý krok','Show first step'),()=>{manual(1);($('next')?.disabled?$('scrub'):$('next'))?.focus();},t('Ukázať prvý krok →','Show first step →'));
+    const start=button(t('Ukázať prvý krok','Show first step'),()=>advanceStory(1),t('Ukázať prvý krok →','Show first step →'));
     start.className='intro-start';
     block.append(el('div','context',feature.title+' · '+msg(mode)),el('h1',null,scenario.title),
       el('p',null,mode==='compare'?t('Zisti, čo sa mení medzi verziami. Detaily sú pri jednotlivých krokoch.','See what changes between revisions. Details are available at each step.'):
@@ -601,6 +604,15 @@ if(typeof module!=='undefined')module.exports=Model;
     const actors=roster(activeRevs);
     if(actors.childNodes.length){actors.setAttribute('aria-label',t('Zapojené systémy','Participating systems'));block.append(actors);}
     return block;
+  }
+  function advanceStory(index){
+    manual(index);
+    const target=canvas.querySelector('.story-step.current .story-next')||
+      canvas.querySelector('.outcomes .outcome h3');
+    if(target){
+      if(target.tagName==='H3')target.tabIndex=-1;
+      target.focus({preventScroll:true});
+    }else ($('next')?.disabled?$('scrub'):$('next'))?.focus();
   }
   function roster(rs){
     const set=new Set(rs.flatMap(r=>actorsFor(r).map(x=>x.id)));
@@ -612,9 +624,7 @@ if(typeof module!=='undefined')module.exports=Model;
   }
   function briefStep(s){
     const v=el('div','story-meta');
-    const code=[s.operation.method,s.operation.path].filter(Boolean).join(' ');
     v.append(el('span',null,stepRoute(s)),el('span',null,msg(s.type)));
-    if(code)v.append(el('code',null,code));
     if(s.operation.httpStatus!==null)v.append(chip('HTTP '+s.operation.httpStatus));
     if(!['unknown','not_applicable'].includes(s.technicalStatus))v.append(chip(t('Technicky','Technical')+': '+msg(s.technicalStatus)));
     if(!['unknown','neutral'].includes(s.businessStatus))v.append(chip(t('Proces','Process')+': '+msg(s.businessStatus)));
@@ -686,6 +696,11 @@ if(typeof module!=='undefined')module.exports=Model;
         }
       }
       const actions=el('div','story-actions');
+      if(current&&position<schedule.length){
+        const label=position+1===schedule.length?t('Ukázať výsledok','Show result'):t('Pokračovať','Continue');
+        const next=button(label,()=>advanceStory(position+1),label+' →');
+        next.className='intro-start story-next';actions.append(next);
+      }
       actions.append(button(t('Detail kroku','Step details'),e=>showStep(e.currentTarget,step,rev,[b,a]),t('Technické detaily','Technical details')));
       item.append(actions);history.append(item);
     }
