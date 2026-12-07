@@ -100,6 +100,8 @@ with tempfile.TemporaryDirectory() as temp:
             dismiss(page)
             next_step(page)
             expect(page.locator(".current .choice.selected")).to_have_count(2)
+            for choice in page.locator(".current .branch-choices").all():
+                expect(choice.locator(".choice").first).to_have_class("choice selected")
             capture(page, dims, "05-nested-decision")
             expect(page.get_by_text("Leaf 12 only", exact=True)).to_have_count(0)
             page.locator(".current").first.get_by_role("button", name="Show branches").click()
@@ -113,6 +115,7 @@ with tempfile.TemporaryDirectory() as temp:
             expect(page.get_by_text("After final outcome", exact=True)).to_be_visible()
             page.locator("#reset").click()
             expect(page.locator("[data-step]")).to_have_count(0)
+            assert page.locator("#viewport").evaluate("(el) => el.scrollTop") == 0
             page.locator("#play").click()
             page.wait_for_function("document.querySelector('#scrub').valueAsNumber >= 1")
             page.locator("#play").click()
@@ -200,5 +203,43 @@ with tempfile.TemporaryDirectory() as temp:
             assert not requests, requests
             assert not failures, failures
             page.close()
+        # A smaller desktop viewport in dark mode catches density and keyboard regressions.
+        page = browser.new_page(viewport={"width": 1280, "height": 720}, color_scheme="dark", reduced_motion="reduce")
+        page.goto((local / "demo.html").as_uri())
+        expect(page.get_by_text("Select Play or go to the next step.")).to_be_visible()
+        expect(page.locator("#scenario")).to_have_accessible_name("Select scenario: Scenario 01")
+        expect(page.locator("#play")).to_contain_text("Play")
+        for title in page.locator(".actor-header > strong").all():
+            bounds = title.bounding_box()
+            assert bounds and bounds["x"] < 1280 and bounds["x"] + bounds["width"] <= 1280
+        capture(page, "1280x720-dark", "01-start")
+        page.locator("#viewport").focus()
+        page.keyboard.press("Space")
+        page.wait_for_function("document.querySelector('#scrub').valueAsNumber >= 1")
+        expect(page.locator("#play")).to_contain_text("Pause")
+        page.locator("#play").click()
+        page.locator("#end").click()
+        expect(page.locator("#scrub")).to_have_attribute("aria-valuetext", "Step 15 / 15")
+        bottom = page.locator("#bottom").bounding_box()["y"]
+        assert page.get_by_text("After final outcome", exact=True).bounding_box()["y"] < bottom
+        capture(page, "1280x720-dark", "02-outcome")
+        page.locator("#reset").click()
+        open_feature(page, "Stress feature")
+        expect(page.locator("#wide-hint")).to_be_visible()
+        page.locator("#viewport").focus()
+        page.keyboard.press("ArrowRight")
+        page.wait_for_function("document.querySelector('#viewport').scrollLeft > 0")
+        expect(page.locator("#progress")).to_have_text("0 / 100")
+        choose_scenario(page, "Scenario 50")
+        page.locator("#scenario").click()
+        expect(page.get_by_role("searchbox", name="Find scenario")).to_be_focused()
+        assert page.locator(".picker-items").evaluate("(el) => el.scrollTop > 0")
+        box = page.get_by_role("searchbox", name="Find scenario").bounding_box()
+        dialog_box = page.locator("#overlay").bounding_box()
+        assert 0 <= box["y"] and box["y"] + box["height"] < 720
+        assert dialog_box["y"] + dialog_box["height"] <= 720
+        dismiss(page)
+        expect(page.locator("#scenario")).to_be_focused()
+        page.close()
         browser.close()
 print(f"Passed functional offline browser tests and captured two viewport sizes: {OUT}")

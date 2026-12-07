@@ -32,6 +32,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,su
 input[type=search]{border:1px solid var(--line);border-radius:6px;background:var(--plane);padding:6px 9px;min-width:0}
 input[type=range]{accent-color:var(--accent);min-width:50px;flex:1}
 #progress{min-width:7ch;text-align:center;font-variant-numeric:tabular-nums}
+.startup-hint{margin:18px var(--pad);color:var(--sub);font-size:.92rem}
+#play{min-width:76px;text-align:center}
+#wide-hint{font-weight:550}
 .control-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(36vw,410px)}
 #screen{position:relative;min-width:0;min-height:0;background:var(--plane)}
 #viewport{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain}
@@ -41,7 +44,7 @@ input[type=range]{accent-color:var(--accent);min-width:50px;flex:1}
 .marker{font-weight:650;white-space:nowrap}
 .added{color:var(--added)} .modified{color:var(--modified)} .removed{color:var(--removed)} .unchanged{color:var(--sub)}
 .seq{width:100%;min-width:100%;margin:0 auto}
-.seq.compare{--lane:86px;display:grid;min-width:max(100%,calc((var(--lanes-a) + var(--lanes-b)) * var(--lane) + 36px));grid-template-columns:minmax(calc(var(--lanes-a) * var(--lane)),1fr) minmax(calc(var(--lanes-b) * var(--lane)),1fr);gap:12px;padding:0 12px}
+.seq.compare{--lane:clamp(72px,6vw,86px);display:grid;min-width:max(100%,calc((var(--lanes-a) + var(--lanes-b)) * var(--lane) + 36px));grid-template-columns:minmax(calc(var(--lanes-a) * var(--lane)),1fr) minmax(calc(var(--lanes-b) * var(--lane)),1fr);gap:12px;padding:0 12px}
 .seq.single{display:grid;min-width:max(100%,calc(var(--lanes-a) * var(--lane) + 24px));grid-template-columns:minmax(0,1fr);padding:0 12px}
 .actor-header{position:sticky;top:0;z-index:2;background:var(--plane);padding:4px 0 8px;border-bottom:1px solid var(--line)}
 .actor-header strong{display:block;padding:0 8px 4px;color:var(--sub);font-size:.86rem}
@@ -77,6 +80,7 @@ input[type=range]{accent-color:var(--accent);min-width:50px;flex:1}
 .panel-head h2{font-size:1.05rem;margin:0}
 .panel input[type=search]{width:100%}
 .filters{margin:8px 0}
+.picker-items{max-height:min(56vh,520px);overflow:auto;overscroll-behavior:contain;padding:2px 6px 2px 2px;scrollbar-gutter:stable}
 .picker-group{margin:8px 0}
 .picker-group h3{font-size:.83rem;color:var(--sub)}
 .pick{display:block;width:100%;text-align:left;margin-bottom:3px;white-space:normal;overflow-wrap:anywhere}
@@ -334,7 +338,8 @@ if(typeof module!=='undefined')module.exports=Model;
   const add=(parent,...nodes)=>{parent.append(...nodes.filter(x=>x!==null&&x!==undefined));return parent;};
   const sv=(tag,attrs={})=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
   let data, sk=true, feature, scenario, mode, comparison, schedule=[], position=0, zoom=1, pacing=1,timer=null, trigger=null;
-  let error='';
+  let error='', overlayWide=false;
+  view.setAttribute('role','region');
   try {
     const raw=$('demo-data').textContent.trim();
     if(raw.charCodeAt(0)===123){const parsed=JSON.parse(raw);sk=String(parsed?.language).toLowerCase().split('-')[0]==='sk';data=Model.validate(parsed);}
@@ -343,6 +348,7 @@ if(typeof module!=='undefined')module.exports=Model;
   document.documentElement.lang=sk?'sk':'en';
   document.title=data?.title||'Backend Diff-to-Demo';
   const t=(a,b)=>sk?a:b;
+  view.setAttribute('aria-label',t('Prezentačné plátno, posúvateľné','Presentation canvas, scrollable'));
   const dict={
     before:['Pred','Before'],after:['Po','After'],compare:['Porovnať','Compare'],
     added:['Pridané','Added'],removed:['Odstránené','Removed'],modified:['Zmenené','Modified'],unchanged:['Nezmenené','Unchanged'],
@@ -408,8 +414,10 @@ if(typeof module!=='undefined')module.exports=Model;
     position=Math.max(0,Math.min(n,schedule.length));
     if(position===schedule.length)pause();
     drawCanvas();sync();
+    if(position===0)view.scrollTop=0;
     if(follow&&position){
-      const current=canvas.querySelector('.current .step-main')||canvas.querySelector('.current');
+      const showOutcome=position===schedule.length&&canvas.querySelector('.outcome');
+      const current=showOutcome||canvas.querySelector('.current .step-main')||canvas.querySelector('.current');
       if(current){
         const pane=view.getBoundingClientRect(), item=current.getBoundingClientRect();
         if(item.top<pane.top+96)view.scrollTop-=pane.top+96-item.top;
@@ -423,11 +431,15 @@ if(typeof module!=='undefined')module.exports=Model;
     $('scrub').max=schedule.length;
     $('scrub').value=position;
     $('progress').textContent=position+' / '+schedule.length;
-    $('play').textContent=timer!==null?'Ⅱ':'▶';
+    $('play').textContent=timer!==null?t('Ⅱ Pauza','Ⅱ Pause'):t('▶ Prehrať','▶ Play');
     $('play').setAttribute('aria-label',timer!==null?t('Pozastaviť','Pause'):t('Prehrať','Play'));
+    $('play').title=timer!==null?t('Pozastaviť · Medzerník','Pause · Space'):t('Prehrať · Medzerník','Play · Space');
+    $('scrub').setAttribute('aria-valuetext',t('Krok ','Step ')+position+' / '+schedule.length);
+    const focused=document.activeElement;
     for(const id of ['reset','prev'])$(id).disabled=position===0;
     for(const id of ['next','end'])$(id).disabled=position>=schedule.length;
     for(const id of ['play','scrub'])$(id).disabled=!schedule.length;
+    if(focused instanceof HTMLButtonElement&&focused.disabled&&focused.closest('#bottom')&&!$('scrub').disabled)$('scrub').focus();
   }
   function drawControls(){
     const focused=document.activeElement?.id;
@@ -439,7 +451,10 @@ if(typeof module!=='undefined')module.exports=Model;
     const fbtn=ctl(top,'feature',t('Vybrať zmenu','Select feature'),e=>picker('feature',e.currentTarget),feature.title+' ▾');
     const sbtn=ctl(top,'scenario',t('Vybrať scenár','Select scenario'),e=>picker('scenario',e.currentTarget),
       (feature.scenarios.indexOf(scenario)+1)+'/'+feature.scenarios.length+' · '+scenario.title+' ▾');
-    for(const b of [fbtn,sbtn]){b.classList.add('control-title');b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-expanded','false');}
+    for(const [b,label,current] of [[fbtn,t('Vybrať zmenu','Select feature'),feature.title],[sbtn,t('Vybrať scenár','Select scenario'),scenario.title]]){
+      b.classList.add('control-title');b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-expanded','false');
+      b.setAttribute('aria-label',label+': '+current);b.title=current;
+    }
     const modes=el('div','revisions');modes.setAttribute('role','group');modes.setAttribute('aria-label',t('Revízia','Revision'));
     for(const m of [...revs,'compare']){
       const b=ctl(modes,m,msg(m),()=>{if(mode!==m){mode=m;reset();}});b.setAttribute('aria-pressed',mode===m);
@@ -447,7 +462,7 @@ if(typeof module!=='undefined')module.exports=Model;
     top.append(modes);
     ctl(bottom,'reset',t('Na začiatok','Reset'),()=>manual(0),'|◀');
     ctl(bottom,'prev',t('Predchádzajúci krok','Previous step'),()=>manual(position-1),'◀');
-    ctl(bottom,'play',t('Prehrať','Play'),play,'▶');
+    ctl(bottom,'play',t('Prehrať','Play'),play,t('▶ Prehrať','▶ Play'));
     ctl(bottom,'next',t('Ďalší krok','Next step'),()=>manual(position+1),'▶');
     ctl(bottom,'end',t('Na koniec','End'),()=>manual(schedule.length),'▶|');
     const scrub=el('input');scrub.type='range';scrub.min=0;scrub.step=1;scrub.id='scrub';scrub.setAttribute('aria-label',t('Pozícia prehrávania','Playback position'));scrub.oninput=()=>manual(Number(scrub.value));bottom.append(scrub);
@@ -465,7 +480,14 @@ if(typeof module!=='undefined')module.exports=Model;
     full.disabled=!document.fullscreenEnabled||!app.requestFullscreen;
     sync();if(focused&&$(focused)&&!$(focused).disabled)$(focused).focus();
   }
-  function setZoom(z){zoom=Math.max(.87,Math.min(2,z));canvas.style.zoom=zoom;}
+  function updatePanHint(){
+    const hint=$('wide-hint');
+    if(hint)hint.hidden=view.scrollWidth<=view.clientWidth+2;
+  }
+  function setZoom(z){
+    zoom=Math.max(.87,Math.min(2,z));canvas.style.zoom=zoom;
+    requestAnimationFrame(updatePanHint);
+  }
   function fit(){
     setZoom(1);const width=view.clientWidth;
     const w=canvas.querySelector('.seq')?.scrollWidth||width;
@@ -493,6 +515,8 @@ if(typeof module!=='undefined')module.exports=Model;
     for(const rev of currentRevs){const label=msg(scenario[rev].evidenceLevel);scene.append(chip(mode==='compare'?msg(rev)+': '+label:label));}
     const legend=add(el('span','legend'),...changes.map(mark),chip('↕ '+t('Zmena poradia','Reordered')));
     scene.append(legend);
+    const wide=el('span',null,t('↔ Posúvaj plátno vodorovne','↔ Scroll canvas horizontally'));
+    wide.id='wide-hint';wide.hidden=true;scene.append(wide);
     if(mode==='compare'&&comparison.split)scene.append(el('span',null,t('Spoločný kurzor ukazuje poradie prezentácie, nie čas behu.','Shared cursor shows presentation order, not execution timing.')));
     const seq=el('div','seq '+(mode==='compare'?'compare':'single'));canvas.append(seq);
     const actors={};for(const [i,rev] of currentRevs.entries()){
@@ -520,6 +544,10 @@ if(typeof module!=='undefined')module.exports=Model;
         if(rowNode){rowNode.style.gridColumn=column+1;rowNode.style.gridRow=i+3;seq.append(rowNode);}
       }
     }
+    if(position===0&&schedule.length){
+      canvas.append(el('div','startup-hint',t('Stlač Prehrať alebo prejdi na ďalší krok.','Select Play or go to the next step.')));
+    }
+    requestAnimationFrame(updatePanHint);
     // In Compare the result appears only when both available timelines reached the end.
     if(schedule.length&&position===schedule.length)for(const [i,rev] of currentRevs.entries()){
       const r=scenario[rev];if(r.availability!=='available'||!r.steps.length)continue;
@@ -572,7 +600,9 @@ if(typeof module!=='undefined')module.exports=Model;
       if(current&&d.nodeId!==null&&graph){
         const choices=graph.edges.filter(e=>e.from===d.nodeId), g=el('div','chips branch-choices');
         if(choices.length>10){g.tabIndex=0;g.setAttribute('aria-label',t('Bezprostredné alternatívy','Immediate alternatives'));}
-        for(const e of choices)g.append(el('span','choice'+(e.id===d.selectedEdgeId?' selected':''),
+        const chosen=choices.find(e=>e.id===d.selectedEdgeId);
+        const ordered=chosen?[chosen,...choices.filter(e=>e!==chosen)]:choices;
+        for(const e of ordered)g.append(el('span','choice'+(e.id===d.selectedEdgeId?' selected':''),
           (e.id===d.selectedEdgeId?'✓ ':'○ ')+e.label));
         main.append(g);
       }
@@ -618,20 +648,24 @@ if(typeof module!=='undefined')module.exports=Model;
     trigger=null;
   }
   function panel(title,anchor,build,wide=false){
-    pause();closeOverlay(false);trigger=anchor;
+    pause();closeOverlay(false);trigger=anchor;overlayWide=wide;
     trigger?.setAttribute('aria-expanded','true');
     const content=el('div','panel'),heading=el('h2',null,title);heading.id='overlay-title';
     const close=button(t('Zavrieť','Close'),()=>closeOverlay(),'×');
     content.append(add(el('div','panel-head'),heading,close));dialog.append(content);
-    build(content);
-    const ref=anchor?.getBoundingClientRect();
-    const width=Math.min(wide?850:510,innerWidth-24), left=Math.max(12,Math.min(ref?.left??12,innerWidth-width-12));
-    const targetY=ref?.bottom??54;
-    const y=targetY<innerHeight*.42?targetY+5:Math.max(12,Math.min(targetY-180,innerHeight*.22));
-    Object.assign(dialog.style,{top:y+'px',left:left+'px',width:width+'px',maxHeight:Math.max(122,innerHeight-y-12)+'px'});
-    dialog.showModal();
+    build(content);positionOverlay();dialog.showModal();
     const search=dialog.querySelector('input[type=search]');if(search)search.focus();else close.focus();
   }
+  function positionOverlay(){
+    const ref=trigger?.getBoundingClientRect();
+    const width=Math.max(1,Math.min(overlayWide?850:510,innerWidth-24));
+    const left=Math.max(12,Math.min(ref?.left??12,innerWidth-width-12));
+    const targetY=ref?.bottom??54;
+    const desired=targetY<innerHeight*.42?targetY+5:Math.max(12,Math.min(targetY-142,innerHeight*.19));
+    const y=Math.max(8,Math.min(desired,innerHeight-175));
+    Object.assign(dialog.style,{top:y+'px',left:left+'px',width:width+'px',maxHeight:Math.max(80,innerHeight-y-12)+'px'});
+  }
+  window.addEventListener('resize',()=>{updatePanHint();if(dialog.open)positionOverlay();});
   // Chromium consumes Escape in a filled native search field before dialog cancel.
   dialog.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeOverlay();}
@@ -670,7 +704,12 @@ if(typeof module!=='undefined')module.exports=Model;
       }
       add(p,search,filters,items);search.oninput=update;update();
     });
-    const selected=dialog.querySelector('.pick[aria-pressed=true]');if(selected)selected.scrollIntoView({block:'nearest'});
+    const selected=dialog.querySelector('.pick[aria-pressed=true]');
+    const list=dialog.querySelector('.picker-items');
+    if(selected&&list){
+      const item=selected.getBoundingClientRect(),scroll=list.getBoundingClientRect();
+      list.scrollTop=Math.max(0,item.bottom-scroll.bottom+6);
+    }
   }
   function fieldSide(side){
     const c=el('div');
@@ -868,6 +907,7 @@ if(typeof module!=='undefined')module.exports=Model;
     if(!data||dialog.open||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
     const target=e.target;
     if(target instanceof Element&&target.closest('input,textarea,select,[contenteditable=true]'))return;
+    if(target instanceof Element&&target.closest('#viewport')&&e.key!==' ')return;
     if(e.key===' '&&target instanceof Element&&target.closest('button,a,summary'))return;
     const actions={' ':play,ArrowLeft:()=>manual(position-1),ArrowRight:()=>manual(position+1),
       Home:()=>manual(0),End:()=>manual(schedule.length)};
