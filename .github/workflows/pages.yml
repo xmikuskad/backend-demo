@@ -1,7 +1,7 @@
 name: Publish synthetic GitHub Pages demo
 on:
   push:
-    branches: [master]
+    branches: [master, dot/demo-acceptance-and-pages]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,8 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/master'
+    # Temporary, user-requested preview from the owned PR branch. Remove before merge.
+    if: github.ref == 'refs/heads/master' || (github.repository == 'xmikuskad/backend-demo' && github.event_name == 'push' && github.ref == 'refs/heads/dot/demo-acceptance-and-pages')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
