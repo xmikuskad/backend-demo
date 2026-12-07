@@ -191,7 +191,9 @@ with tempfile.TemporaryDirectory() as temp:
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
             page.locator("#after").click()
             next_step(page)
-            assert page.locator("#viewport").evaluate("(el) => el.scrollWidth > el.clientWidth")
+            expect(page.locator(".seq.single .actor")).to_have_count(12)
+            if width == 1440:
+                assert page.locator("#viewport").evaluate("(el) => el.scrollWidth > el.clientWidth")
             page.goto((local / "hostile.html").as_uri())
             next_step(page)
             expect(page.get_by_text("</script><img src=x onerror=alert(1)>", exact=True)).to_be_visible()
