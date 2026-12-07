@@ -193,7 +193,8 @@ with tempfile.TemporaryDirectory() as temp:
             expect(page.locator("img")).to_have_count(0)
             for name in ("unsafe", "invalid", "badref"):
                 page.goto((local / f"{name}.html").as_uri())
-                expect(page.get_by_text("Invalid data:", exact=False)).to_be_visible()
+                label = "Neplatné dáta:" if name == "invalid" else "Invalid data:"
+                expect(page.locator("#diagram .empty")).to_contain_text(label)
             page.goto((local / "site" / "index.html").as_uri())
             expect(page.locator("#progress")).to_have_text("0 / 15")
             assert not requests, requests

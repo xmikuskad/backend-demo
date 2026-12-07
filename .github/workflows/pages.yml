@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     # Temporary, user-requested preview from the owned PR branch. Remove before merge.
-    if: github.ref == 'refs/heads/master' || (github.repository == 'xmikuskad/backend-demo' && github.event_name == 'push' && github.ref == 'refs/heads/dot/demo-acceptance-and-pages')
+    if: github.ref == 'refs/heads/master' || (github.repository == 'xmikuskad/backend-demo' && github.event_name == 'push' && github.ref == 'refs/heads/dot/demo-acceptance-and-pages' && contains(github.event.head_commit.message, '[pages-preview]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
