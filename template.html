@@ -139,8 +139,9 @@ pre{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}
 .step-inspector{min-width:0;margin-top:8px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);display:grid;gap:15px;overflow-wrap:anywhere;scroll-margin-block:86px 16px}
 .step-inspector h4,.step-inspector h5,.step-inspector p{margin:0}
 .step-inspector h4{font-size:.96rem}
-.inspector-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.inspector-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .inspector-title h4{font-size:1.04rem}
+.inspector-title button{font-size:.84rem}
 .inspector-toggle{display:inline-flex;align-items:center;gap:5px}
 .inspector-toggle::after{content:'▾';font-size:.8em}
 .inspector-toggle[aria-expanded=true]::after{content:'▴'}
@@ -932,15 +933,21 @@ if(typeof module!=='undefined')module.exports=Model;
       if(inlineDetail?.anchor===anchor){closeStepDetail(true);return;}
       closeStepDetail();pause();
       const section=el('section','step-inspector');section.id=id;
-      const title=el('h4',null,step.businessLabel||step.title);title.id=id+'-title';
+      const title=el('h4',null,text);title.id=id+'-title';
       section.setAttribute('aria-labelledby',title.id);
-      section.append(add(el('div','inspector-title'),title,el('span','meta',text)));
+      section.append(add(el('div','inspector-title'),title,button(t('Zbaliť detail','Collapse details'),()=>closeStepDetail(true))));
       host.append(section);anchor.setAttribute('aria-expanded','true');
       inlineDetail={anchor,section,scroll:view.scrollTop};
       showStep(section,step,rev,match);
       const box=section.getBoundingClientRect(),pane=view.getBoundingClientRect();
-      if(box.top<pane.top+65||box.top>pane.bottom-175)
-        view.scrollTop+=box.top-(pane.top+Math.min(96,pane.height*.18));
+      const primary=section.querySelector('.mapping-card,.inspect-section,.inspect-columns')??section;
+      const lastOutput=primary.querySelector('.mapping-result');
+      const target=lastOutput??primary;
+      const low=target.getBoundingClientRect().bottom-(pane.bottom-16);
+      const safeTop=pane.top+(host.classList.contains('event-row')?86:14);
+      const canMove=box.top-safeTop;
+      if(canMove<0)view.scrollTop+=canMove;
+      else if(low>0)view.scrollTop+=Math.min(low,canMove);
     },text);
     anchor.className='inspector-toggle';anchor.setAttribute('aria-expanded','false');anchor.setAttribute('aria-controls',id);
     return anchor;
