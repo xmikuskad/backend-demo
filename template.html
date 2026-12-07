@@ -35,14 +35,14 @@ input[type=range]{accent-color:var(--accent);min-width:50px;flex:1}
 .control-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(36vw,410px)}
 #screen{position:relative;min-width:0;min-height:0;background:var(--plane)}
 #viewport{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain}
-#diagram{width:max-content;min-width:100%;padding-bottom:30px}
+#diagram{width:100%;min-width:100%;padding-bottom:30px}
 .scene-top{position:sticky;left:0;padding:9px var(--pad) 8px;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;width:min(100%,100vw);font-size:.84rem;color:var(--sub)}
 .legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .marker{font-weight:650;white-space:nowrap}
 .added{color:var(--added)} .modified{color:var(--modified)} .removed{color:var(--removed)} .unchanged{color:var(--sub)}
-.seq{width:max-content;min-width:100%;margin:0 auto}
-.seq.compare{--lane:86px;display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));gap:12px;padding:0 12px}
-.seq.single{display:grid;grid-template-columns:minmax(max-content,1fr);padding:0 12px}
+.seq{width:100%;min-width:100%;margin:0 auto}
+.seq.compare{--lane:86px;display:grid;min-width:max(100%,calc((var(--lanes-a) + var(--lanes-b)) * var(--lane) + 36px));grid-template-columns:minmax(calc(var(--lanes-a) * var(--lane)),1fr) minmax(calc(var(--lanes-b) * var(--lane)),1fr);gap:12px;padding:0 12px}
+.seq.single{display:grid;min-width:max(100%,calc(var(--lanes-a) * var(--lane) + 24px));grid-template-columns:minmax(0,1fr);padding:0 12px}
 .actor-header{position:sticky;top:0;z-index:2;background:var(--plane);padding:4px 0 8px;border-bottom:1px solid var(--line)}
 .actor-header strong{display:block;padding:0 8px 4px;color:var(--sub);font-size:.86rem}
 .actors,.event-row{display:grid;grid-template-columns:repeat(var(--actors),minmax(var(--lane),1fr));width:100%;min-width:calc(var(--lane)*var(--actors))}
@@ -497,6 +497,7 @@ if(typeof module!=='undefined')module.exports=Model;
     const actors={};for(const [i,rev] of currentRevs.entries()){
       // Matched lanes use the same positions; each revision labels its actual participants.
       actors[rev]=actorsFor(rev);
+      seq.style.setProperty(i===0?'--lanes-a':'--lanes-b',Math.max(1,actors[rev].length));
       seq.append(header(rev,actors[rev],i+1));
     }
     for(const [i,rev] of currentRevs.entries()){
