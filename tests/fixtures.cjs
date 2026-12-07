@@ -135,7 +135,10 @@ function paymentScenario(amount, limit, title){
   const readLimit=op('limit-response','added',{type:'api_response',from:'p2',to:'p1',
     title:'GET /limits',businessLabel:'Systém vráti limit',
     description:'Backend použije limit pri rozhodovaní.',
-    operation:{method:'GET',path:'/limits',httpStatus:200,durationMs:null},response:[fact('dailyLimit',limit)],technicalStatus:'ok'});
+    operation:{method:'GET',path:'/limits',httpStatus:200,durationMs:null},response:[fact('dailyLimit',limit)],technicalStatus:'ok',
+    mappings:[{id:'map-limit',label:'Denný limit v centoch',targetPath:'transferPolicy.dailyLimitCents',change:'added',before:null,
+      after:{sources:[{participantId:'p2',path:'response.dailyLimit',value:limit,origin:'synthetic'}],
+        expression:'response.dailyLimit × 100',result:limit*100,origin:'synthetic'},evidenceIds:['E1']}]});
   const before=makeRun([start,decision('Stačí kladná suma.','before')],'Platba by pokračovala');
   const after=makeRun([start,lookup,readLimit,decision(limited?'Suma prekročila denný limit.':'Suma je v dennom limite.','after')],
     limited?'Platba by sa zastavila':'Platba by pokračovala',[],limited?'blocked':'success');
