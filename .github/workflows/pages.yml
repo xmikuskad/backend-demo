@@ -1,8 +1,7 @@
-# Explicit PR preview of the verified version, with revision position and playback speed fixes.
 name: Publish synthetic GitHub Pages demo
 on:
   push:
-    branches: [master, dot/visual-step-details]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -14,11 +13,7 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      github.ref == 'refs/heads/master' ||
-      (github.event_name == 'push' &&
-       github.ref == 'refs/heads/dot/visual-step-details' &&
-       contains(github.event.head_commit.message, '[pages-preview]'))
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
