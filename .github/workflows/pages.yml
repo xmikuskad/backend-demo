@@ -1,4 +1,4 @@
-# Explicit PR preview of the verified version.
+# Explicit PR preview of the verified version, with provenance on demand.
 name: Publish synthetic GitHub Pages demo
 on:
   push:
