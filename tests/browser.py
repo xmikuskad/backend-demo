@@ -240,7 +240,13 @@ with tempfile.TemporaryDirectory() as temp:
             expect(preview.get_by_text("Bez mapovania v tejto verzii.", exact=True)).to_be_visible()
             expect(page.locator("#overlay")).not_to_be_visible()
             assert preview.locator(".mapping-result").bounding_box()["y"] + preview.locator(".mapping-result").bounding_box()["height"] <= page.locator("#bottom").bounding_box()["y"]
+            origin = preview.locator(".mapping-card").get_by_text("Pôvod hodnôt", exact=True)
+            expect(origin).to_be_visible()
+            expect(preview.locator(".mapping-flow")).not_to_contain_text("Syntetické")
+            expect(preview.get_by_text("Po · response.dailyLimit · Syntetické", exact=True)).to_be_hidden()
             capture(page, dims, "11-guided-mapping")
+            origin.click()
+            expect(preview.get_by_text("Po · response.dailyLimit · Syntetické", exact=True)).to_be_visible()
             preview.get_by_role("button", name="Zbaliť detail").click()
             expect(page.locator(".step-inspector")).to_have_count(0)
             expect(toggle).to_be_focused()
