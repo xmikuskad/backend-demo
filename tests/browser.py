@@ -105,6 +105,7 @@ with tempfile.TemporaryDirectory() as temp:
             expect(mapping.locator(".mapping-result")).to_contain_text("CZ")
             assert abs(mapping.locator(".mapping-stage").nth(2).bounding_box()["y"] - mapping.locator(".mapping-stage").nth(5).bounding_box()["y"]) < 2
             assert mapping.evaluate("(e) => e.scrollWidth <= e.clientWidth + 1")
+            assert mapping.locator(".mapping-result").bounding_box()["y"] + mapping.locator(".mapping-result").bounding_box()["height"] <= page.locator("#bottom").bounding_box()["y"]
             capture(page, dims, "06-mapping")
             dismiss(page)
             next_step(page)
@@ -238,8 +239,10 @@ with tempfile.TemporaryDirectory() as temp:
             expect(preview.locator(".mapping-result")).to_contain_text("50000")
             expect(preview.get_by_text("Bez mapovania v tejto verzii.", exact=True)).to_be_visible()
             expect(page.locator("#overlay")).not_to_be_visible()
+            assert preview.locator(".mapping-result").bounding_box()["y"] + preview.locator(".mapping-result").bounding_box()["height"] <= page.locator("#bottom").bounding_box()["y"]
             capture(page, dims, "11-guided-mapping")
-            dismiss(page)
+            preview.get_by_role("button", name="Zbaliť detail").click()
+            expect(page.locator(".step-inspector")).to_have_count(0)
             expect(toggle).to_be_focused()
             expect(toggle).to_have_attribute("aria-expanded", "false")
             toggle.click()
