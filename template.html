@@ -52,6 +52,7 @@ input[type=range]{accent-color:var(--accent);min-width:50px;flex:1}
 .actor{padding:7px 4px;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;text-align:center;border-inline-end:1px solid var(--line);line-height:1.28}
 .actor:last-child{border-inline-end:0}
 .actor[data-kind=backend]{font-weight:700;color:var(--accent)}
+.seq.compare .actor>span{font-size:.875rem}
 .actor small{font-size:.74rem;font-weight:400;color:var(--sub)}
 .tick{display:contents}
 .event-row{position:relative;isolation:isolate;grid-template-rows:auto 1fr;padding:9px 5px 12px;min-height:52px;border-bottom:1px solid var(--line);align-items:start}
@@ -502,7 +503,9 @@ if(typeof module!=='undefined')module.exports=Model;
     if(mode==='compare')h.append(el('strong',null,msg(rev)));
     const columns=el('div','actors');columns.style.setProperty('--actors',Math.max(1,actors.length));
     for(const actor of actors){
-      const lab=add(el('div','actor'),el('span',null,actor.label),el('small',null,msg(actor.kind)));
+      const role=msg(actor.kind);
+      const lab=add(el('div','actor'),el('span',null,actor.label),
+        actor.label.trim().toLowerCase()===role.toLowerCase()?null:el('small',null,role));
       lab.dataset.kind=actor.kind;lab.title=actor.description;columns.append(lab);
     }
     h.append(columns);return h;
