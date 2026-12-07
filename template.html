@@ -103,6 +103,34 @@ pre{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}
 @keyframes appear{from{opacity:.38}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 @media(max-width:670px){header,footer{padding:4px;gap:4px}.control-title{max-width:95vw}.revisions{margin-inline-start:0}.scene-top{padding:6px}.zoom{margin-inline-start:auto}:root{--lane:130px}}
+
+/* Presentation hierarchy: one entry point and one focal step at a time. */
+.scene-top{min-height:44px}
+.scene-top .legend-menu{margin:0;padding:2px 6px}
+.scene-top .legend-menu .legend{padding:6px 0}
+.intro,.story{width:min(920px,calc(100% - 48px));margin-inline:auto}
+.intro{margin-block:clamp(54px,13vh,126px) 28px}
+.intro .context{color:var(--sub);font-size:.92rem;margin-bottom:6px}
+.intro h1{font-size:clamp(1.7rem,3vw,2.7rem);line-height:1.12;margin:0 0 12px;overflow-wrap:anywhere;letter-spacing:-.025em}
+.intro p{color:var(--sub);margin:0 0 20px;max-width:57ch}
+.intro-start{color:#fff;background:#1758ca;border-color:#1758ca;font-weight:650;padding:9px 14px;min-height:42px}
+.intro-start:hover:not(:disabled){background:#124aab;color:#fff}
+.story-participants{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.intro .story-participants{margin-top:24px}
+.story-roster{color:var(--sub);margin:0 0 12px;font-size:.88rem}
+.story-steps{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.story-step{min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);display:grid;gap:7px}
+.story-step.current{border:2px solid var(--accent);background:var(--active);padding:16px}
+.story-step.prior .story-step-title{font-size:.94rem;color:var(--sub);font-weight:550}
+.story-step-title{font-size:1.18rem;line-height:1.24;margin:0;overflow-wrap:anywhere}
+.story-meta{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;color:var(--sub);font-size:.86rem}
+.story-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.story-side{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:8px;display:grid;gap:4px;overflow-wrap:anywhere}
+.story-side strong{color:var(--sub);font-size:.8rem}
+.story .outcomes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.story .outcome{margin:0}
+.story-step.prior .story-actions{justify-self:start}
+@media(max-width:620px){.intro,.story{width:calc(100% - 24px)}.story-sides,.story .outcomes{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -418,7 +446,7 @@ if(typeof module!=='undefined')module.exports=Model;
     if(position===0)view.scrollTop=0;
     if(follow&&position){
       const showOutcome=position===schedule.length&&canvas.querySelector('.outcome');
-      const current=showOutcome||canvas.querySelector('.current .step-main')||canvas.querySelector('.current');
+      const current=showOutcome||canvas.querySelector('.story-step.current')||canvas.querySelector('.current .step-main')||canvas.querySelector('.current');
       if(current){
         const pane=view.getBoundingClientRect(), item=current.getBoundingClientRect();
         if(item.top<pane.top+96)view.scrollTop-=pane.top+96-item.top;
@@ -515,12 +543,17 @@ if(typeof module!=='undefined')module.exports=Model;
     if(!data){canvas.append(el('div','empty',error?t('Neplatné dáta: ','Invalid data: ')+error:t('Šablóna je pripravená pre dáta dema 2.0.','This template is ready for demo data 2.0.')));return;}
     const currentRevs=mode==='compare'?revs:[mode];
     const scene=el('div','scene-top');canvas.append(scene);
-    for(const rev of currentRevs){const label=msg(scenario[rev].evidenceLevel);scene.append(chip(mode==='compare'?msg(rev)+': '+label:label));}
+    const levels=new Set(currentRevs.map(r=>scenario[r].evidenceLevel));
+    if(levels.size===1)scene.append(chip(msg([...levels][0])));
+    else for(const rev of currentRevs)scene.append(chip(msg(rev)+': '+msg(scenario[rev].evidenceLevel)));
     const legend=add(el('span','legend'),...changes.map(mark),chip('↕ '+t('Zmena poradia','Reordered')));
-    scene.append(legend);
+    if(position>0)scene.append(add(el('details','legend-menu'),el('summary',null,t('Legenda','Legend')),legend));
     const wide=el('span',null,t('↔ Posúvaj plátno vodorovne','↔ Scroll canvas horizontally'));
     wide.id='wide-hint';wide.hidden=true;scene.append(wide);
-    if(mode==='compare'&&comparison.split)scene.append(el('span',null,t('Spoločný kurzor ukazuje poradie prezentácie, nie čas behu.','Shared cursor shows presentation order, not execution timing.')));
+    const canStart=schedule.length>0&&position===0;
+    if(canStart){canvas.append(intro(currentRevs));return;}
+    if(mode==='compare'&&!comparison.split&&schedule.length){renderStory();return;}
+    if(mode==='compare'&&comparison.split)scene.append(el('span',null,t('Kroky zmenili poradie. Obe verzie si zachovávajú vlastné poradie.','Steps changed order. Each revision keeps its own sequence.')));
     const seq=el('div','seq '+(mode==='compare'?'compare':'single'));canvas.append(seq);
     const actors={};for(const [i,rev] of currentRevs.entries()){
       // Matched lanes use the same positions; each revision labels its actual participants.
@@ -547,9 +580,6 @@ if(typeof module!=='undefined')module.exports=Model;
         if(rowNode){rowNode.style.gridColumn=column+1;rowNode.style.gridRow=i+3;seq.append(rowNode);}
       }
     }
-    if(position===0&&schedule.length){
-      canvas.append(el('div','startup-hint',t('Stlač Prehrať alebo prejdi na ďalší krok.','Select Play or go to the next step.')));
-    }
     requestAnimationFrame(updatePanHint);
     // In Compare the result appears only when both available timelines reached the end.
     if(schedule.length&&position===schedule.length)for(const [i,rev] of currentRevs.entries()){
@@ -560,6 +590,116 @@ if(typeof module!=='undefined')module.exports=Model;
       if(o.evidenceIds.length)out.append(ev);
       out.style.gridColumn=i+1;out.style.gridRow=position+3;seq.append(out);
     }
+  }
+  function intro(activeRevs){
+    const block=el('section','intro');
+    const start=button(t('Ukázať prvý krok','Show first step'),()=>{manual(1);($('next')?.disabled?$('scrub'):$('next'))?.focus();},t('Ukázať prvý krok →','Show first step →'));
+    start.className='intro-start';
+    block.append(el('div','context',feature.title+' · '+msg(mode)),el('h1',null,scenario.title),
+      el('p',null,mode==='compare'?t('Zisti, čo sa mení medzi verziami. Detaily sú pri jednotlivých krokoch.','See what changes between revisions. Details are available at each step.'):
+        t('Prejdi si spracovanie krok za krokom.','Walk through this scenario one step at a time.')),start);
+    const actors=roster(activeRevs);
+    if(actors.childNodes.length){actors.setAttribute('aria-label',t('Zapojené systémy','Participating systems'));block.append(actors);}
+    return block;
+  }
+  function roster(rs){
+    const set=new Set(rs.flatMap(r=>actorsFor(r).map(x=>x.id)));
+    return add(el('div','story-participants'),...feature.participants.filter(x=>set.has(x.id)).map(x=>chip(x.label)));
+  }
+  function stepRoute(s){
+    const names=new Map(feature.participants.map(x=>[x.id,x.label]));
+    return s.to===null||s.to===s.from?names.get(s.from):names.get(s.from)+' → '+names.get(s.to);
+  }
+  function briefStep(s){
+    const v=el('div','story-meta');
+    const code=[s.operation.method,s.operation.path].filter(Boolean).join(' ');
+    v.append(el('span',null,stepRoute(s)),el('span',null,msg(s.type)));
+    if(code)v.append(el('code',null,code));
+    if(s.operation.httpStatus!==null)v.append(chip('HTTP '+s.operation.httpStatus));
+    if(!['unknown','not_applicable'].includes(s.technicalStatus))v.append(chip(t('Technicky','Technical')+': '+msg(s.technicalStatus)));
+    if(!['unknown','neutral'].includes(s.businessStatus))v.append(chip(t('Proces','Process')+': '+msg(s.businessStatus)));
+    if(s.parallelGroup!==null)v.append(chip(t('Súbežne','Potentially concurrent')+' · '+s.parallelGroup));
+    return v;
+  }
+  function quickFacts(s){
+    const values=[...s.facts,...s.request,...s.response].slice(0,2);
+    return values.map(f=>f.label+': '+(f.origin==='unknown'?msg('unknown'):(typeof f.value==='object'&&f.value!==null?t('Štruktúra','Structured value'):fmt(f.value))));
+  }
+  function branchChoices(rev,s,parent){
+    const d=s.decision,g=feature.branchGraph[rev];
+    if(!d)return;
+    parent.append(el('div',null,d.rule));
+    if(!d.nodeId||!g)return;
+    const choices=g.edges.filter(e=>e.from===d.nodeId);
+    const selected=choices.find(e=>e.id===d.selectedEdgeId);
+    const ordered=selected?[selected,...choices.filter(e=>e!==selected)]:choices;
+    const c=add(el('div','chips branch-choices'),...ordered.map(e=>el('span','choice'+(e===selected?' selected':''),(e===selected?'✓ ':'○ ')+e.label)));
+    if(choices.length>10){c.tabIndex=0;c.setAttribute('aria-label',t('Bezprostredné alternatívy','Immediate alternatives'));}
+    parent.append(c,button(t('Zobraziť vetvy','Show branches'),e=>showGraph(e.currentTarget,rev,s)));
+  }
+  function renderStory(){
+    const story=el('section','story');
+    const participants=roster(revs);
+    participants.className='story-participants story-roster';story.append(participants);
+    const history=el('ol','story-steps');story.append(history);
+    for(let i=0;i<position;i++){
+      const row=schedule[i],b=row.before,a=row.after,step=a??b,rev=a?'after':'before',current=i===position-1;
+      const item=el('li','story-step '+(current?'current':'prior'));
+      item.dataset.storyStep=String(i+1);
+      if(b)item.dataset.beforeStep=b.id;
+      if(a)item.dataset.afterStep=a.id;
+      if(current)item.setAttribute('aria-current','step');
+      const heading=el(current?'h2':'h3','story-step-title',step.businessLabel||step.title);
+      const meta=add(el('div','story-meta'),el('span',null,t('Krok ','Step ')+(i+1)+' / '+schedule.length),mark(step.change));
+      if(!b||!a)meta.append(chip(b?t('Len pred zmenou','Before only'):t('Len po zmene','After only')));
+      if(current){item.append(meta,heading);}else item.append(add(el('div','story-meta'),el('span',null,String(i+1)),heading,mark(step.change)));
+      if(current){
+        const groups=Model.fields([b,a]);
+        const cnt={added:0,modified:0,removed:0,unchanged:0};
+        for(const g of groups)for(const f of g.fields)cnt[f.change]++;
+        const diff=changes.slice(0,3).filter(c=>cnt[c]).map(c=>symbols[c]+cnt[c]).join(' · ');
+        const maps=Model.mappings([b,a]).filter(m=>m.change!=='unchanged');
+        if(diff||maps.length)item.append(el('div','story-meta',[diff,maps.length?t('Zmenené mapovania: ','Changed mappings: ')+maps.length:''].filter(Boolean).join(' · ')));
+        const same=b&&a&&!b.decision&&!a.decision&&stepRoute(b)===stepRoute(a)&&b.type===a.type&&
+          b.businessLabel===a.businessLabel&&b.operation.path===a.operation.path&&b.operation.method===a.operation.method&&
+          b.operation.httpStatus===a.operation.httpStatus&&b.businessStatus===a.businessStatus&&b.technicalStatus===a.technicalStatus&&
+          b.parallelGroup===a.parallelGroup&&JSON.stringify(quickFacts(b))===JSON.stringify(quickFacts(a))&&
+          !(['state_change','calculation'].includes(b.type)&&b.description!==a.description);
+        if(same){
+          item.append(briefStep(step),el('span','meta',t('Spoločný krok pre obe verzie','Shared step across both revisions')));
+          if(quickFacts(step).length)item.append(add(el('div','chips'),...quickFacts(step).map(chip)));
+          if(['state_change','calculation'].includes(step.type))item.append(el('div',null,step.description));
+        }else{
+          const columns=el('div','story-sides');
+          for(const [which,s] of [['before',b],['after',a]]){
+            const card=add(el('div','story-side'),el('strong',null,msg(which)));
+            if(s){
+              if(s.businessLabel&&s.businessLabel!==step.businessLabel)card.append(el('span',null,s.businessLabel));
+              card.append(briefStep(s));
+              if(quickFacts(s).length)card.append(add(el('div','chips'),...quickFacts(s).map(chip)));
+              if(['state_change','calculation'].includes(s.type))card.append(el('div',null,s.description));
+              branchChoices(which,s,card);
+            }else card.append(el('span','meta',t('Tento krok tu nie je.','No corresponding step.')));
+            columns.append(card);
+          }
+          item.append(columns);
+        }
+      }
+      const actions=el('div','story-actions');
+      actions.append(button(t('Detail kroku','Step details'),e=>showStep(e.currentTarget,step,rev,[b,a]),t('Technické detaily','Technical details')));
+      item.append(actions);history.append(item);
+    }
+    if(position===schedule.length){
+      const o=el('div','outcomes');
+      for(const rev of revs){
+        const r=scenario[rev],x=r.outcome;
+        const card=add(el('article','outcome'),el('h3',null,msg(rev)+' · '+msg(x.status)),el('strong',null,x.label),el('div','meta',x.description),factList(x.data));
+        if(x.evidenceIds.length)card.append(button(t('Dôkazy výsledku','Outcome evidence'),e=>panel(t('Dôkazy výsledku','Outcome evidence'),e.currentTarget,()=>evidenceList(x.evidenceIds,rev))));
+        o.append(card);
+      }
+      story.append(o);
+    }
+    canvas.append(story);
   }
   function eventRow(x,rev,actors,current,i,pos){
     const row=el('div','event-row '+(current?'current':'prior'));row.dataset.step=x.id;row.dataset.revision=rev;

@@ -29,7 +29,7 @@ def next_step(page, count=1):
         page.locator("#next").click()
 
 def detail(page, index=0):
-    page.locator(".current .step-main").nth(index).get_by_role("button", name="Step details").click()
+    page.locator(".current").get_by_role("button", name="Step details").nth(index).click()
     return page.locator("#overlay")
 
 def dismiss(page):
@@ -57,9 +57,8 @@ with tempfile.TemporaryDirectory() as temp:
             # At 16:9 this is a player, not a dashboard; page never acquires horizontal overflow.
             assert page.locator("#screen").bounding_box()["height"] >= height * .85
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
-            for title in page.locator(".actor-header > strong").all():
-                bounds = title.bounding_box()
-                assert bounds and bounds["x"] < width and bounds["x"] + bounds["width"] <= width
+            expect(page.locator(".intro h1")).to_have_count(1)
+            expect(page.locator(".intro .story-participants .chip")).to_have_count(8)
             capture(page, dims, "01-start")
             page.locator("#scenario").click()
             expect(page.locator("#overlay .pick")).to_have_count(15)
@@ -73,7 +72,8 @@ with tempfile.TemporaryDirectory() as temp:
             expect(page.locator("#scenario")).to_be_focused()
             expect(page.locator("#progress")).to_have_text("0 / 15")
             next_step(page)
-            expect(page.locator("[data-step]")).to_have_count(2)
+            expect(page.locator("[data-story-step]")).to_have_count(1)
+            expect(page.locator("[data-story-step][data-before-step][data-after-step]")).to_have_count(1)
             expect(page.get_by_text("After final outcome", exact=True)).to_have_count(0)
             expect(page.get_by_text("Step-seven changed payload", exact=False)).to_have_count(0)
             capture(page, dims, "03-playback")
@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory() as temp:
                 expect(choice.locator(".choice").first).to_have_class("choice selected")
             capture(page, dims, "05-nested-decision")
             expect(page.get_by_text("Leaf 12 only", exact=True)).to_have_count(0)
-            page.locator(".current").first.get_by_role("button", name="Show branches").click()
+            page.locator(".current").get_by_role("button", name="Show branches").first.click()
             expect(page.locator(".graph-node").get_by_text("shared-merge", exact=True)).to_have_count(1)
             expect(page.locator(".graph-node").get_by_text("Leaf 12 only", exact=True)).to_have_count(1)
             capture(page, dims, "05-branch-overview")
@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory() as temp:
             expect(page.locator("#play")).to_have_accessible_name("Play")
             for _ in range(4):
                 page.locator("#scrub").press("ArrowRight")
-            expect(page.locator("[data-step]")).to_have_count(8)
+            expect(page.locator("[data-story-step]")).to_have_count(4)
             page.locator("#after").click()
             expect(page.locator("#progress")).to_have_text("0 / 15")
             page.locator("#zoom-in").click()
@@ -178,7 +178,7 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_role("searchbox", name="Find scenario").fill("Scenario 50")
             page.locator("#overlay .pick").click()
             expect(page.locator("#progress")).to_have_text("0 / 100")
-            expect(page.locator(".actor")).to_have_count(24)
+            expect(page.locator(".intro .story-participants .chip")).to_have_count(12)
             next_step(page)
             expanded=detail(page)
             expanded.get_by_role("searchbox", name="Find field or path").fill("field[99]")
@@ -186,9 +186,11 @@ with tempfile.TemporaryDirectory() as temp:
             expect(expanded.get_by_text("Unknown", exact=True).first).to_be_visible()
             dismiss(page)
             page.locator("#end").click()
-            expect(page.locator("[data-step]")).to_have_count(200)
-            expect(page.get_by_text("Compute fee", exact=True)).to_have_count(2)
+            expect(page.locator("[data-story-step][data-before-step][data-after-step]")).to_have_count(100)
+            expect(page.get_by_text("Compute fee", exact=True)).to_have_count(1)
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+            page.locator("#after").click()
+            next_step(page)
             assert page.locator("#viewport").evaluate("(el) => el.scrollWidth > el.clientWidth")
             page.goto((local / "hostile.html").as_uri())
             next_step(page)
@@ -199,19 +201,25 @@ with tempfile.TemporaryDirectory() as temp:
                 label = "Neplatné dáta:" if name == "invalid" else "Invalid data:"
                 expect(page.locator("#diagram .empty")).to_contain_text(label)
             page.goto((local / "site" / "index.html").as_uri())
-            expect(page.locator("#progress")).to_have_text("0 / 15")
+            expect(page.locator("#progress")).to_have_text("0 / 4")
+            expect(page.get_by_role("heading", name="Platba nad limitom")).to_be_visible()
+            expect(page.locator(".intro .story-participants .chip")).to_have_count(3)
+            capture(page, dims, "09-guided-start")
+            page.get_by_role("button", name="Ukázať prvý krok").click()
+            expect(page.get_by_role("heading", name="Klient zadá platbu")).to_have_count(1)
+            expect(page.get_by_role("button", name="Ďalší krok")).to_be_focused()
+            expect(page.locator("[data-story-step]")).to_have_count(1)
+            capture(page, dims, "10-guided-first-step")
             assert not requests, requests
             assert not failures, failures
             page.close()
         # A smaller desktop viewport in dark mode catches density and keyboard regressions.
         page = browser.new_page(viewport={"width": 1280, "height": 720}, color_scheme="dark", reduced_motion="reduce")
         page.goto((local / "demo.html").as_uri())
-        expect(page.get_by_text("Select Play or go to the next step.")).to_be_visible()
+        expect(page.get_by_role("button", name="Show first step")).to_be_visible()
         expect(page.locator("#scenario")).to_have_accessible_name("Select scenario: Scenario 01")
         expect(page.locator("#play")).to_contain_text("Play")
-        for title in page.locator(".actor-header > strong").all():
-            bounds = title.bounding_box()
-            assert bounds and bounds["x"] < 1280 and bounds["x"] + bounds["width"] <= 1280
+        expect(page.locator(".intro .story-participants .chip")).to_have_count(8)
         capture(page, "1280x720-dark", "01-start")
         page.locator("#viewport").focus()
         page.keyboard.press("Space")
@@ -225,11 +233,13 @@ with tempfile.TemporaryDirectory() as temp:
         capture(page, "1280x720-dark", "02-outcome")
         page.locator("#reset").click()
         open_feature(page, "Stress feature")
+        page.locator("#after").click()
+        next_step(page)
         expect(page.locator("#wide-hint")).to_be_visible()
         page.locator("#viewport").focus()
         page.keyboard.press("ArrowRight")
         page.wait_for_function("document.querySelector('#viewport').scrollLeft > 0")
-        expect(page.locator("#progress")).to_have_text("0 / 100")
+        expect(page.locator("#progress")).to_have_text("1 / 100")
         choose_scenario(page, "Scenario 50")
         page.locator("#scenario").click()
         expect(page.get_by_role("searchbox", name="Find scenario")).to_be_focused()
