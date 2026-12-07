@@ -46,10 +46,10 @@ input[type=range]{accent-color:var(--accent);min-width:50px;flex:1}
 .actor-header{position:sticky;top:0;z-index:2;background:var(--plane);padding:4px 0 8px;border-bottom:1px solid var(--line)}
 .actor-header strong{display:block;padding:0 8px 4px;color:var(--sub);font-size:.86rem}
 .actors,.event-row{display:grid;grid-template-columns:repeat(var(--actors),minmax(var(--lane),1fr));width:100%;min-width:calc(var(--lane)*var(--actors))}
-.actor{padding:7px;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;text-align:center;border-inline-end:1px solid var(--line);line-height:1.28}
+.actor{padding:7px 4px;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;text-align:center;border-inline-end:1px solid var(--line);line-height:1.28}
 .actor:last-child{border-inline-end:0}
 .actor[data-kind=backend]{font-weight:700;color:var(--accent)}
-.actor small{font-weight:400;color:var(--sub)}
+.actor small{font-size:.74rem;font-weight:400;color:var(--sub)}
 .tick{display:contents}
 .event-row{position:relative;isolation:isolate;grid-template-rows:auto 1fr;padding:9px 5px 12px;min-height:52px;border-bottom:1px solid var(--line);align-items:start}
 .event-row .lanes{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--actors),1fr);pointer-events:none;z-index:-1}
@@ -63,6 +63,7 @@ input[type=range]{accent-color:var(--accent);min-width:50px;flex:1}
 .step-actions,.chips,.filters,.graph-controls{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .chip{display:inline-block;padding:2px 6px;border:1px solid var(--line);border-radius:10px;font-size:.81rem;overflow-wrap:anywhere;max-width:100%}
 .choice{padding:4px 7px;border-radius:5px;border:1px solid var(--line);font-size:.85rem}
+.branch-choices{max-height:8.5rem;overflow:auto;align-content:flex-start;padding:2px}
 .choice.selected{border-color:var(--accent)}
 .choice:not(.selected){color:var(--sub)}
 .absence,.outcome{padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:7px;overflow-wrap:anywhere}
@@ -545,9 +546,9 @@ if(typeof module!=='undefined')module.exports=Model;
       row.append(g);
     }
     const main=el('div','step-main');
-    const l=from===to?from:a;
+    const l=from===to&&x.decision?Math.min(from,Math.max(0,n-4)):from===to?from:a;
     // Internal and adjacent operations have room to wrap; arrows still attach to exact lanes.
-    const right=Math.min(n,Math.max(b+1,l+Math.min(2,n-l)));
+    const right=Math.min(n,Math.max(b+1,l+Math.min(x.decision?4:2,n-l)));
     main.style.gridColumn=(l+1)+' / '+(right+1);
     const info=add(el('div','chips'),mark(x.change));
     if(mode==='compare'&&comparison.split){
@@ -569,7 +570,8 @@ if(typeof module!=='undefined')module.exports=Model;
       const d=x.decision,graph=feature.branchGraph[rev];
       main.append(el('div',null,d.rule));
       if(current&&d.nodeId!==null&&graph){
-        const choices=graph.edges.filter(e=>e.from===d.nodeId), g=el('div','chips');
+        const choices=graph.edges.filter(e=>e.from===d.nodeId), g=el('div','chips branch-choices');
+        if(choices.length>10){g.tabIndex=0;g.setAttribute('aria-label',t('Bezprostredné alternatívy','Immediate alternatives'));}
         for(const e of choices)g.append(el('span','choice'+(e.id===d.selectedEdgeId?' selected':''),
           (e.id===d.selectedEdgeId?'✓ ':'○ ')+e.label));
         main.append(g);
