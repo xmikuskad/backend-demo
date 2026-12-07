@@ -75,6 +75,10 @@ const mkLong=(n,stress)=>{
     op('Fallback','unchanged',{type:'internal',from:'p11'})
   ];
   if(stress)for(let i=steps.length;i<100;i++)steps.push(op('step-'+i+' Synthetic long label to wrap safely at the side of the canvas','unchanged',{from:'p'+(i%12),to:'p'+((i+1)%12)}));
+  if(!stress){
+    const reuse={p8:'p6',p9:'p2',p10:'p7',p11:'p1'};
+    for(const step of steps){step.from=reuse[step.from]??step.from;step.to=reuse[step.to]??step.to;}
+  }
   const other=structuredClone(steps);
   steps[1].decision.expression='before condition';
   other[1].decision.expression='after condition';

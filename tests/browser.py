@@ -57,6 +57,9 @@ with tempfile.TemporaryDirectory() as temp:
             # At 16:9 this is a player, not a dashboard; page never acquires horizontal overflow.
             assert page.locator("#screen").bounding_box()["height"] >= height * .85
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+            for title in page.locator(".actor-header > strong").all():
+                bounds = title.bounding_box()
+                assert bounds and bounds["x"] < width and bounds["x"] + bounds["width"] <= width
             capture(page, dims, "01-start")
             page.locator("#scenario").click()
             expect(page.locator("#overlay .pick")).to_have_count(15)
