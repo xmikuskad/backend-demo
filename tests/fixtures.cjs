@@ -122,12 +122,12 @@ function paymentScenario(amount, limit, title){
     type:'decision',title:'validateTransfer',businessLabel:'Backend rozhodne, či platbu pustí',
     description:result,
     decision:{rule:result,expression:side==='before'?'amount > 0':'amount > 0 && amount <= dailyLimit',nodeId:null,selectedEdgeId:null},
-    facts:[fact('amount',amount),...(side==='after'?[fact('dailyLimit',limit)]:[])],
+    facts:[{...fact('amount',amount),label:'Suma (EUR)'},...(side==='after'?[{...fact('dailyLimit',limit),label:'Denný limit (EUR)'}]:[])],
     businessStatus:side==='after'&&limited?'block':'pass'
   });
   const start=op('receive','unchanged',{type:'api_request',from:'p0',to:'p1',
-    title:'POST /transfers',businessLabel:'Klient zadá platbu',description:'Rovnaká ilustračná platba v oboch verziách.',
-    operation:{method:'POST',path:'/transfers',httpStatus:null,durationMs:null},request:[fact('amount',amount)]});
+    title:'POST /transfers',businessLabel:'Klient zadá platbu',description:'Klient odoslal požiadavku na prevod.',
+    operation:{method:'POST',path:'/transfers',httpStatus:null,durationMs:null},request:[{...fact('amount',amount),label:'Suma (EUR)'}]});
   const lookup=op('limit','added',{type:'api_request',from:'p1',to:'p2',
     title:'GET /limits',businessLabel:'Backend si vyžiada denný limit',
     description:'Nový krok načíta limit pred rozhodnutím.',
@@ -135,14 +135,17 @@ function paymentScenario(amount, limit, title){
   const readLimit=op('limit-response','added',{type:'api_response',from:'p2',to:'p1',
     title:'GET /limits',businessLabel:'Systém vráti limit',
     description:'Backend použije limit pri rozhodovaní.',
-    operation:{method:'GET',path:'/limits',httpStatus:200,durationMs:null},response:[fact('dailyLimit',limit)],technicalStatus:'ok',
+    operation:{method:'GET',path:'/limits',httpStatus:200,durationMs:null},response:[{...fact('dailyLimit',limit),label:'Denný limit (EUR)'}],technicalStatus:'ok',
     mappings:[{id:'map-limit',label:'Denný limit v centoch',targetPath:'transferPolicy.dailyLimitCents',change:'added',before:null,
       after:{sources:[{participantId:'p2',path:'response.dailyLimit',value:limit,origin:'synthetic'}],
         expression:'response.dailyLimit × 100',result:limit*100,origin:'synthetic'},evidenceIds:['E1']}]});
   const before=makeRun([start,decision('Stačí kladná suma.','before')],'Platba by pokračovala');
   const after=makeRun([start,lookup,readLimit,decision(limited?'Suma prekročila denný limit.':'Suma je v dennom limite.','after')],
     limited?'Platba by sa zastavila':'Platba by pokračovala',[],limited?'blocked':'success');
-  return scenario(title,before,after,{category:'Denný limit',description:'Syntetická platba v dvoch verziách.',
+  before.notes=[];after.notes=[];
+  before.outcome.description='Platobná služba pustí prevod na ďalšie spracovanie.';
+  after.outcome.description=limited?'Platobná služba zamietne prevod, pretože suma prekračuje denný limit.':'Platobná služba pustí prevod na ďalšie spracovanie.';
+  return scenario(title,before,after,{category:'Denný limit',description:'Rovnaká požiadavka na prevod pred a po zavedení denného limitu.',
     inputs:[fact('amount',amount)],recommended:limited,
     diffs:[{id:'limits',label:'Pribudla kontrola limitu',description:'Ilustračný rozdiel pred a po.',kind:'modified',
       beforeValue:'Kladná suma',afterValue:'Kladná suma v dennom limite',beforeStepIds:['decision'],afterStepIds:['limit','limit-response','decision'],evidenceIds:['E1']}]});
