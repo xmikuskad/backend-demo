@@ -111,6 +111,43 @@ const unknown=makeFeat('unknown','Unknown run',[scenario('Unverified',makeRun([]
 const logicOnly=makeFeat('logic','Logic only',[scenario('Same public contract',
   makeRun([op('Decision','modified',{type:'decision',decision:{rule:'Before check',expression:'count > 0',nodeId:null,selectedEdgeId:null}})],'Before decision outcome',[],'success'),
   makeRun([op('Decision','modified',{type:'decision',decision:{rule:'After check',expression:'count > 1',nodeId:null,selectedEdgeId:null}})],'After decision outcome',[],'blocked'))]);
+const guideActors=[
+  {id:'p0',label:'Klient',kind:'client',description:'Ilustračný klient'},
+  {id:'p1',label:'Platobná služba',kind:'backend',description:'Ilustračný backend'},
+  {id:'p2',label:'Kontrola limitu',kind:'external',description:'Ilustračný systém limitov'}
+];
+function paymentScenario(amount, limit, title){
+  const limited=amount>limit;
+  const decision=(result,side)=>op('decision','modified',{
+    type:'decision',title:'validateTransfer',businessLabel:'Backend rozhodne, či platbu pustí',
+    description:result,
+    decision:{rule:result,expression:side==='before'?'amount > 0':'amount > 0 && amount <= dailyLimit',nodeId:null,selectedEdgeId:null},
+    facts:[fact('amount',amount),...(side==='after'?[fact('dailyLimit',limit)]:[])],
+    businessStatus:side==='after'&&limited?'block':'pass'
+  });
+  const start=op('receive','unchanged',{type:'api_request',from:'p0',to:'p1',
+    title:'POST /transfers',businessLabel:'Klient zadá platbu',description:'Rovnaká ilustračná platba v oboch verziách.',
+    operation:{method:'POST',path:'/transfers',httpStatus:null,durationMs:null},request:[fact('amount',amount)]});
+  const lookup=op('limit','added',{type:'api_request',from:'p1',to:'p2',
+    title:'GET /limits',businessLabel:'Backend si vyžiada denný limit',
+    description:'Nový krok načíta limit pred rozhodnutím.',
+    operation:{method:'GET',path:'/limits',httpStatus:null,durationMs:null}});
+  const readLimit=op('limit-response','added',{type:'api_response',from:'p2',to:'p1',
+    title:'GET /limits',businessLabel:'Systém vráti limit',
+    description:'Backend použije limit pri rozhodovaní.',
+    operation:{method:'GET',path:'/limits',httpStatus:200,durationMs:null},response:[fact('dailyLimit',limit)],technicalStatus:'ok'});
+  const before=makeRun([start,decision('Stačí kladná suma.','before')],'Platba by pokračovala');
+  const after=makeRun([start,lookup,readLimit,decision(limited?'Suma prekročila denný limit.':'Suma je v dennom limite.','after')],
+    limited?'Platba by sa zastavila':'Platba by pokračovala',[],limited?'blocked':'success');
+  return scenario(title,before,after,{category:'Denný limit',description:'Syntetická platba v dvoch verziách.',
+    inputs:[fact('amount',amount)],recommended:limited,
+    diffs:[{id:'limits',label:'Pribudla kontrola limitu',description:'Ilustračný rozdiel pred a po.',kind:'modified',
+      beforeValue:'Kladná suma',afterValue:'Kladná suma v dennom limite',beforeStepIds:['decision'],afterStepIds:['limit','limit-response','decision'],evidenceIds:['E1']}]});
+}
+const guide={...makeFeat('guide','Platba a denný limit',[
+  paymentScenario(600,500,'Platba nad limitom'),
+  paymentScenario(400,500,'Platba v limite')
+]),participants:guideActors};
 const caseData={schemaVersion:'2.0',title:'Illustrative backend sprint demo',subtitle:'Synthetic only',language:'en',
   scope:{repository:null,baseRef:null,targetRef:null,baseSha:null,targetSha:null,selection:'Illustrative fixture',notes:[]},
   summary:{businessValue:'Illustrative',highlights:[],limitations:[]},
@@ -144,7 +181,8 @@ if(process.argv[2]){
     const dir=process.argv[3];
     assert.ok(dir,'Pages output directory required');
     fs.mkdirSync(dir,{recursive:true});
-    const sample={...caseData,features:caseData.features.filter(f=>f.id!=='stress')};
+    const sample={...caseData,title:'Backend demo · Ilustračná platba',subtitle:'Syntetický príklad',language:'sk',features:[guide,...caseData.features.filter(f=>f.id!=='stress')]};
+    Model.validate(sample);
     fs.writeFileSync(path.join(dir,'index.html'),embed(sample));
   } else {
   const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true});
