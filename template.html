@@ -142,6 +142,7 @@ pre{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}
 .inspector-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .inspector-title h4{font-size:1.04rem}
 .inspector-title button{font-size:.84rem}
+.revision-notice{color:var(--sub);font-size:.84rem}
 .inspector-toggle{display:inline-flex;align-items:center;gap:5px}
 .inspector-toggle::after{content:'▾';font-size:.8em}
 .inspector-toggle[aria-expanded=true]::after{content:'▴'}
@@ -420,6 +421,8 @@ if(typeof module!=='undefined')module.exports=Model;
   const sv=(tag,attrs={})=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
   let data, sk=true, feature, scenario, mode, comparison, schedule=[], position=0, zoom=1, pacing=1,timer=null, trigger=null;
   let error='', overlayWide=false;
+  let revisionCursor=null, revisionGap=false;
+  const revisionScroll=new Map(), tickMs=1600;
   view.setAttribute('role','region');
   try {
     const raw=$('demo-data').textContent.trim();
@@ -436,7 +439,7 @@ if(typeof module!=='undefined')module.exports=Model;
     runtime_verified:['Overené vykonaním','Runtime verified'],test_verified:['Overené spusteným testom','Test verified'],
     code_inferred:['Rekonštrukcia z kódu','Code reconstruction'],illustrative:['Ilustračný príklad','Illustrative'],unknown:['Neznáme','Unknown'],
     not_applicable:['Nevzťahuje sa','Not applicable'],present:['Prítomné','Present'],absent:['Chýba','Absent'],
-    synthetic:['Syntetické','Synthetic'],fixture:['Testovací vstup','Fixture'],observed:['Pozorované','Observed'],code_constant:['Konštanta v kóde','Code constant'],
+    synthetic:['Ukážková hodnota','Illustrative value'],fixture:['Testovací vstup','Fixture'],observed:['Pozorované','Observed'],code_constant:['Konštanta v kóde','Code constant'],
     public_request:['Verejný request','Public request'],public_response:['Verejná odpoveď','Public response'],
     integration_request:['Integračný request','Integration request'],integration_response:['Integračná odpoveď','Integration response'],
     state_change:['Zmena stavu','State transition'],calculation:['Výpočet','Calculation'],decision:['Rozhodnutie','Decision'],
@@ -480,7 +483,49 @@ if(typeof module!=='undefined')module.exports=Model;
     schedule=mode==='compare'?comparison.rows:scenario[mode].steps.map(x=>({[mode]:x}));
   }
   function reset(){
-    pause();closeOverlay(false);makeSchedule();position=0;view.scrollTo(0,0);drawControls();drawCanvas();
+    pause();closeOverlay(false);makeSchedule();
+    revisionCursor=null;revisionGap=false;revisionScroll.clear();
+    position=0;view.scrollTo(0,0);drawControls();drawCanvas();
+  }
+  function switchRevision(nextMode){
+    if(mode===nextMode)return;
+    const previousMode=mode, priorCurrent=canvas.querySelector('.story-step.current,.event-row.current[data-step]');
+    const pane=view.getBoundingClientRect();
+    const screenY=priorCurrent?.getBoundingClientRect().top??null;
+    const open=inlineDetail?.anchor;
+    const detailKey=open?.dataset.matchKey, detailRev=open?.dataset.detailRevision;
+    revisionScroll.set(mode,view.scrollLeft);
+    pause();
+    if(!revisionCursor&&position>0){
+      const ordered=mode==='compare'?(detailRev==='before'?['before','after']:['after','before']):[mode];
+      const keys=row=>ordered.map(r=>row?.[r]?.matchKey).filter(Boolean);
+      const selected=schedule[position-1];
+      revisionCursor={current:keys(selected),selected,prior:schedule.slice(0,position-1).reverse().flatMap(keys)};
+    }
+    mode=nextMode;makeSchedule();
+    const find=key=>schedule.findIndex(row=>(mode==='compare'?revs:[mode]).some(r=>row[r]?.matchKey===key));
+    const preferred=revisionCursor?.selected?.[mode]?.matchKey;
+    const matches=preferred?[preferred,...revisionCursor.current]:revisionCursor?.current;
+    const exact=matches?.map(find).find(i=>i>=0);
+    const prior=exact===undefined?revisionCursor?.prior.map(find).find(i=>i>=0):undefined;
+    position=(exact??prior??-1)+1;revisionGap=Boolean(revisionCursor&&exact===undefined);
+    for(const r of [...revs,'compare'])$(r)?.setAttribute('aria-pressed',mode===r);
+    drawCanvas();sync();
+    view.scrollLeft=revisionScroll.get(mode)??revisionScroll.get(previousMode)??0;
+    const current=canvas.querySelector('.story-step.current,.event-row.current[data-step]');
+    if(current&&screenY!==null){
+      const offset=Math.max(pane.top+65,Math.min(screenY,pane.bottom-145));
+      view.scrollTop+=current.getBoundingClientRect().top-offset;
+    }else if(!position)view.scrollTop=0;
+    if(detailKey&&!revisionGap){
+      const matching=[...canvas.querySelectorAll('.inspector-toggle')].filter(b=>b.dataset.matchKey===detailKey);
+      const target=matching.find(b=>b.dataset.detailRevision===detailRev)??matching[0];
+      target?.click();
+    }
+  }
+  function armPlayback(){
+    if(timer!==null)clearInterval(timer);
+    timer=setInterval(()=>setPosition(position+1,true),tickMs/pacing);sync();
   }
   function pause(){if(timer!==null){clearInterval(timer);timer=null;}sync();}
   function play(){
@@ -489,10 +534,11 @@ if(typeof module!=='undefined')module.exports=Model;
     if(dialog.open)closeOverlay();
     closeStepDetail();
     if(position===schedule.length)setPosition(0);
-    timer=setInterval(()=>setPosition(position+1,true),900/pacing);sync();
+    armPlayback();
   }
   function setPosition(n,follow=false) {
     closeOverlay(false);
+    revisionCursor=null;revisionGap=false;
     position=Math.max(0,Math.min(n,schedule.length));
     if(position===schedule.length)pause();
     drawCanvas();sync();
@@ -539,7 +585,7 @@ if(typeof module!=='undefined')module.exports=Model;
     }
     const modes=el('div','revisions');modes.setAttribute('role','group');modes.setAttribute('aria-label',t('Revízia','Revision'));
     for(const m of [...revs,'compare']){
-      const b=ctl(modes,m,msg(m),()=>{if(mode!==m){mode=m;reset();}});b.setAttribute('aria-pressed',mode===m);
+      const b=ctl(modes,m,msg(m),()=>switchRevision(m));b.setAttribute('aria-pressed',mode===m);
     }
     top.append(modes);
     ctl(bottom,'reset',t('Na začiatok','Reset'),()=>manual(0),'|◀');
@@ -551,7 +597,13 @@ if(typeof module!=='undefined')module.exports=Model;
     const progress=el('output');progress.id='progress';bottom.append(progress);
     const speed=el('select');speed.id='speed';speed.setAttribute('aria-label',t('Rýchlosť prehrávania','Playback speed'));
     for(const x of [.5,1,1.5,2]){const o=el('option',null,x+'×');o.value=x;speed.append(o);}speed.value=pacing;
-    speed.onchange=()=>{pacing=Number(speed.value);if(timer!==null){pause();play();}};bottom.append(speed);
+    speed.title=t('Tempo automatického prehrávania','Automatic playback speed');
+    speed.onchange=()=>{
+      const next=Number(speed.value);
+      if(![.5,1,1.5,2].includes(next)||next===pacing)return;
+      pacing=next;
+      if(timer!==null)armPlayback();
+    };bottom.append(speed);
     const z=el('span','zoom');bottom.append(z);
     ctl(z,'zoom-out',t('Oddialiť','Zoom out'),()=>setZoom(zoom-.15),'−');
     ctl(z,'fit',t('Prispôsobiť plátno','Fit canvas'),()=>fit(),'Fit');
@@ -603,9 +655,16 @@ if(typeof module!=='undefined')module.exports=Model;
     if(position>0)scene.append(add(el('details','legend-menu'),el('summary',null,t('Legenda','Legend')),legend));
     const wide=el('span',null,t('↔ Posúvaj plátno vodorovne','↔ Scroll canvas horizontally'));
     wide.id='wide-hint';wide.hidden=true;scene.append(wide);
+    if(revisionGap){
+      const notice=el('span','revision-notice',position
+        ?t('Tento krok v tejto verzii nie je. Zobrazený je najbližší predchádzajúci krok.','This step is not in this revision. Showing the nearest preceding step.')
+        :t('Tento krok v tejto verzii nie je.','This step is not in this revision.'));
+      notice.setAttribute('role','status');scene.append(notice);
+    }
     const canStart=schedule.length>0&&position===0;
     if(canStart){canvas.append(intro(currentRevs));return;}
-    if(mode==='compare'&&!comparison.split&&schedule.length){renderStory();return;}
+    const naturalStory=!comparison.split&&(mode==='compare'||actorsFor(mode).length<=8);
+    if(naturalStory&&schedule.length){renderStory(currentRevs);return;}
     if(mode==='compare'&&comparison.split)scene.append(el('span',null,t('Kroky zmenili poradie. Obe verzie si zachovávajú vlastné poradie.','Steps changed order. Each revision keeps its own sequence.')));
     const seq=el('div','seq '+(mode==='compare'?'compare':'single'));canvas.append(seq);
     const actors={};for(const [i,rev] of currentRevs.entries()){
@@ -697,9 +756,9 @@ if(typeof module!=='undefined')module.exports=Model;
     if(choices.length>10){c.tabIndex=0;c.setAttribute('aria-label',t('Bezprostredné alternatívy','Immediate alternatives'));}
     parent.append(c,button(t('Zobraziť vetvy','Show branches'),e=>showGraph(e.currentTarget,rev,s)));
   }
-  function renderStory(){
+  function renderStory(shown){
     const story=el('section','story');
-    const participants=roster(revs);
+    const participants=roster(shown);
     participants.className='story-participants story-roster';story.append(participants);
     const history=el('ol','story-steps');story.append(history);
     for(let i=0;i<position;i++){
@@ -711,7 +770,7 @@ if(typeof module!=='undefined')module.exports=Model;
       if(current)item.setAttribute('aria-current','step');
       const heading=el(current?'h2':'h3','story-step-title',step.businessLabel||step.title);
       const meta=add(el('div','story-meta'),el('span',null,t('Krok ','Step ')+(i+1)+' / '+schedule.length),mark(step.change));
-      if(!b||!a)meta.append(chip(b?t('Len pred zmenou','Before only'):t('Len po zmene','After only')));
+      if(shown.length===2&&(!b||!a))meta.append(chip(b?t('Len pred zmenou','Before only'):t('Len po zmene','After only')));
       if(current){item.append(meta,heading);}else item.append(add(el('div','story-meta'),el('span',null,String(i+1)),heading,mark(step.change)));
       if(current){
         const groups=Model.fields([b,a]);
@@ -725,8 +784,10 @@ if(typeof module!=='undefined')module.exports=Model;
           b.operation.httpStatus===a.operation.httpStatus&&b.businessStatus===a.businessStatus&&b.technicalStatus===a.technicalStatus&&
           b.parallelGroup===a.parallelGroup&&JSON.stringify(quickFacts(b))===JSON.stringify(quickFacts(a))&&
           !(['state_change','calculation'].includes(b.type)&&b.description!==a.description);
-        if(same){
-          item.append(briefStep(step),el('span','meta',t('Spoločný krok pre obe verzie','Shared step across both revisions')));
+        if(same||shown.length===1){
+          item.append(briefStep(step));
+          if(same)item.append(el('span','meta',t('Spoločný krok pre obe verzie','Shared step across both revisions')));
+          if(shown.length===1)branchChoices(rev,step,item);
           if(quickFacts(step).length)item.append(add(el('div','chips'),...quickFacts(step).map(chip)));
           if(['state_change','calculation'].includes(step.type))item.append(el('div',null,step.description));
         }else{
@@ -756,7 +817,7 @@ if(typeof module!=='undefined')module.exports=Model;
     }
     if(position===schedule.length){
       const o=el('div','outcomes');
-      for(const rev of revs){
+      for(const rev of shown){
         const r=scenario[rev],x=r.outcome;
         const card=add(el('article','outcome'),el('h3',null,msg(rev)+' · '+msg(x.status)),el('strong',null,x.label),el('div','meta',x.description),factList(x.data));
         if(x.evidenceIds.length)card.append(button(t('Dôkazy výsledku','Outcome evidence'),e=>panel(t('Dôkazy výsledku','Outcome evidence'),e.currentTarget,()=>evidenceList(x.evidenceIds,rev))));
@@ -957,7 +1018,9 @@ if(typeof module!=='undefined')module.exports=Model;
       if(canMove<0)view.scrollTop+=canMove;
       else if(low>0)view.scrollTop+=Math.min(low,canMove);
     },text);
-    anchor.className='inspector-toggle';anchor.setAttribute('aria-expanded','false');anchor.setAttribute('aria-controls',id);
+    anchor.className='inspector-toggle';
+    anchor.dataset.matchKey=step.matchKey;anchor.dataset.detailRevision=rev;
+    anchor.setAttribute('aria-expanded','false');anchor.setAttribute('aria-controls',id);
     return anchor;
   }
   document.addEventListener('keydown',e=>{
