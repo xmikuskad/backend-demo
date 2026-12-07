@@ -630,6 +630,10 @@ if(typeof module!=='undefined')module.exports=Model;
     dialog.showModal();
     const search=dialog.querySelector('input[type=search]');if(search)search.focus();else close.focus();
   }
+  // Chromium consumes Escape in a filled native search field before dialog cancel.
+  dialog.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeOverlay();}
+  },true);
   dialog.addEventListener('cancel',e=>{e.preventDefault();closeOverlay();});
   dialog.addEventListener('click',e=>{if(e.target===dialog){const rect=dialog.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closeOverlay();}});
   function searchBox(label){
