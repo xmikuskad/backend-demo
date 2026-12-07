@@ -75,6 +75,10 @@ const mkLong=(n,stress)=>{
     op('Fallback','unchanged',{type:'internal',from:'p11'})
   ];
   if(stress)for(let i=steps.length;i<100;i++)steps.push(op('step-'+i+' Synthetic long label to wrap safely at the side of the canvas','unchanged',{from:'p'+(i%12),to:'p'+((i+1)%12)}));
+  if(!stress){
+    const reuse={p8:'p6',p9:'p2',p10:'p7',p11:'p1'};
+    for(const step of steps){step.from=reuse[step.from]??step.from;step.to=reuse[step.to]??step.to;}
+  }
   const other=structuredClone(steps);
   steps[1].decision.expression='before condition';
   other[1].decision.expression='after condition';
@@ -136,7 +140,15 @@ const hostileData={...caseData,features:[hostile]};
 assert.equal(embed(hostileData).includes('<img src=x'),false);
 assert.deepEqual(JSON.parse(embed(hostileData).split('type="application/json">')[1].split('</script>')[0]),hostileData);
 if(process.argv[2]){
+  if(process.argv[2]==='--pages'){
+    const dir=process.argv[3];
+    assert.ok(dir,'Pages output directory required');
+    fs.mkdirSync(dir,{recursive:true});
+    const sample={...caseData,features:caseData.features.filter(f=>f.id!=='stress')};
+    fs.writeFileSync(path.join(dir,'index.html'),embed(sample));
+  } else {
   const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true});
   for(const [name,html] of [['demo',embed(caseData)],['hostile',embed(hostileData)],['unsafe',embed(unsafe)],['invalid',shell.replace('__DEMO_DATA_JSON__','{invalid')],['badref',embed(bad)]])fs.writeFileSync(path.join(dir,name+'.html'),html);
+  }
 }
 console.log('Schema, referential integrity, before/after order, field and mapping deduplication, and safe embedding passed.');
