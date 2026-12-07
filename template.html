@@ -831,10 +831,18 @@ if(typeof module!=='undefined')module.exports=Model;
     if(current&&x.decision?.nodeId&&feature.branchGraph[rev])actions.append(button(t('Zobraziť vetvy','Show branches'),e=>showGraph(e.currentTarget,rev,x)));
     main.append(actions);row.append(main);return row;
   }
+  function originDisclosure(entries){
+    return entries.length?detailsBox(t('Pôvod hodnôt','Value origins'),add(el('ul'),...entries.map(([label,origin])=>el('li',null,label+' · '+msg(origin))))):null;
+  }
   function factList(items){
-    const d=el('dl');
-    for(const f of items){add(d,el('dt',null,f.label+' · '+f.name),add(el('dd'),f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value),el('aside','meta',msg(f.origin)+(f.description?' · '+f.description:''))));}
-    return d;
+    const d=el('dl'), origins=[];
+    for(const f of items){
+      const label=f.label===f.name?f.name:f.label+' · '+f.name;
+      origins.push([label,f.origin]);
+      add(d,el('dt',null,label),add(el('dd'),f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value),
+        f.description?el('span','meta',' · '+f.description):null));
+    }
+    return origins.length?add(el('div'),d,originDisclosure(origins)):d;
   }
   function evidenceList(ids,rev){
     const section=el('div');
@@ -1041,13 +1049,13 @@ if(typeof module!=='undefined')module.exports=Model;
         const actor=feature.participants.find(x=>x.id===f.participantId);
         sources.append(add(el('li'),actor?el('span','meta',actor.label+' · '):null,
           el('code','inspect-mono',f.path),el('span',null,' = '),
-          f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value),el('small','meta',' · '+msg(f.origin))));
+          f.origin==='unknown'?el('span',null,msg('unknown')):value(f.value)));
       }
       return add(block,add(el('div','mapping-flow'),
         stage(1,t('Zdroj','Source'),sources.childNodes.length?sources:el('p','meta',t('Zdroj nie je doložený.','No source supplied.'))),
         stage(2,t('Pravidlo','Rule'),el('div','inspect-mono',s.expression??msg('unknown'))),
         stage(3,t('Výsledná hodnota','Output value'),add(el('div','inspect-mono'),
-          s.origin==='unknown'?el('span',null,msg('unknown')):value(s.result),el('small','meta',' · '+msg(s.origin))),rev==='after'&&m.change!=='unchanged')));
+          s.origin==='unknown'?el('span',null,msg('unknown')):value(s.result)),rev==='after'&&m.change!=='unchanged')));
     }
     function update(){
       list.replaceChildren();
@@ -1059,6 +1067,13 @@ if(typeof module!=='undefined')module.exports=Model;
           add(el('div','mapping-target'),el('span','meta',t('Cieľové pole: ','Target field: ')),el('code','inspect-mono',m.targetPath)),
           inspectColumns(shown.map(r=>side(m,r))));
         if(shown.length===2)block.lastElementChild.classList.add('mapping-compare');
+        const origins=shown.flatMap(r=>{
+          const v=m[r];if(!v)return [];
+          const rev=msg(r)+' · ';
+          return [...v.sources.map(f=>[rev+f.path,f.origin]),[rev+m.targetPath,v.origin]];
+        });
+        const provenance=originDisclosure(origins);
+        if(provenance)block.append(provenance);
         if(m.evidenceIds.length)block.append(detailsBox(t('Dôkazy mapovania','Mapping evidence'),evidenceList(m.evidenceIds,shown.length===1?shown[0]:undefined)));
         list.append(maps.length===1||search.value.trim()?block:detailsBox(m.label+' · '+m.targetPath,block,list.childNodes.length===0));
       }
