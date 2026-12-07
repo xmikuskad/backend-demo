@@ -1,0 +1,45 @@
+name: Player acceptance
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Validate fixture, schema and single-file packaging
+        run: node tests/fixtures.cjs --pages preview
+      - name: Set up browser runner
+        run: |
+          python -m pip install 'playwright==1.56.1'
+          if ! command -v google-chrome >/dev/null; then
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Exercise offline player and capture both screen sizes
+        run: python tests/browser.py
+      - name: Keep browser screenshots
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: player-screenshots
+          path: artifacts/*.png
+          if-no-files-found: warn
+      - name: Keep an offline preview for PR review
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: player-offline-preview
+          path: preview/index.html
+          if-no-files-found: warn

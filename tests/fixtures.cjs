@@ -136,7 +136,15 @@ const hostileData={...caseData,features:[hostile]};
 assert.equal(embed(hostileData).includes('<img src=x'),false);
 assert.deepEqual(JSON.parse(embed(hostileData).split('type="application/json">')[1].split('</script>')[0]),hostileData);
 if(process.argv[2]){
+  if(process.argv[2]==='--pages'){
+    const dir=process.argv[3];
+    assert.ok(dir,'Pages output directory required');
+    fs.mkdirSync(dir,{recursive:true});
+    const sample={...caseData,features:caseData.features.filter(f=>f.id!=='stress')};
+    fs.writeFileSync(path.join(dir,'index.html'),embed(sample));
+  } else {
   const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true});
   for(const [name,html] of [['demo',embed(caseData)],['hostile',embed(hostileData)],['unsafe',embed(unsafe)],['invalid',shell.replace('__DEMO_DATA_JSON__','{invalid')],['badref',embed(bad)]])fs.writeFileSync(path.join(dir,name+'.html'),html);
+  }
 }
 console.log('Schema, referential integrity, before/after order, field and mapping deduplication, and safe embedding passed.');
