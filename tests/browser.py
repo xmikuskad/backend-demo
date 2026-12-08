@@ -88,6 +88,11 @@ with tempfile.TemporaryDirectory() as temp:
             expect(page.locator(".current .change-brief")).to_contain_text("Changed fields: 32")
             expect(page.locator(".current .impact-group")).to_have_count(4)
             capture(page, dims, "04-complex-field-impact")
+            impact = page.locator(".current .impact-group").first
+            impact.press("Enter")
+            expect(page.locator(".inspect-field-groups > details[open]")).to_have_count(1)
+            dismiss(page)
+            expect(impact).to_be_focused()
             fields = detail(page)
             expect(fields.get_by_role("button", name="Added · 24")).to_be_visible()
             expect(fields.get_by_role("button", name="Modified · 5")).to_be_visible()
