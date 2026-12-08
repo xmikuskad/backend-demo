@@ -214,7 +214,7 @@ if(process.argv[2]){
     assert.ok(dir,'Pages output directory required');
     fs.mkdirSync(dir,{recursive:true});
     const sample={...caseData,title:'Backend demo · Ilustračná platba',subtitle:'Syntetický príklad',language:'sk',features:[guide,...caseData.features.filter(f=>f.id!=='stress')]};
-    const primary={...sample,features:[guide,transferStory,...sample.features.slice(1)]};
+    const primary={...sample,title:'Backend Demo',subtitle:'',features:[guide,transferStory,...sample.features.slice(1)]};
     Model.validate(primary);
     const navigation='<template id="site-navigation"><a class="site-return" href="./legacy/">Pôvodný dizajn</a></template>';
     const primaryHtml=embed(primary).replace('  <script id="demo-data"', navigation+'\n  <script id="demo-data"');
