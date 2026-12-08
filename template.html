@@ -244,6 +244,10 @@ pre{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}
 .impact-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px}
 .impact-group{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
 .impact-group small{color:var(--sub)}
+button.impact-group{text-align:start;min-height:44px;position:relative;padding-inline-end:23px}
+button.impact-group::after{content:'↘';position:absolute;inset:auto 8px 7px auto;color:var(--sub)}
+.story-step.current,.event-row.current .step-main{border-inline-start-color:#265f8a}
+@media(prefers-color-scheme:dark){.story-step.current,.event-row.current .step-main{border-inline-start-color:#96c5ef}}
 .story-outputs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .story-mapping-output,.mapping-card .mapping-result{display:grid;gap:4px;align-content:start;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0;overflow-wrap:anywhere}
 .story-mapping-output.after,.mapping-card .mapping-result.after{background:var(--active);border-color:var(--accent)}
@@ -842,6 +846,20 @@ if(typeof module!=='undefined')module.exports=Model;
     if(!s)return add(box,el('p','meta',t('Bez mapovania v tejto verzii.','No mapping in this revision.')));
     return add(box,add(el('div','output-value'),s.origin==='unknown'?el('span',null,msg('unknown')):value(s.result)));
   }
+  function revealFieldGroup(invoker,key){
+    const host=invoker.closest('.story-step');
+    const toggle=host?.querySelector('.inspector-toggle');
+    if(!toggle)return;
+    if(toggle.getAttribute('aria-expanded')!=='true')toggle.click();
+    const locate=()=>[...host.querySelectorAll('.inspect-field-groups > details')].find(d=>d.dataset.fieldGroup===key);
+    let match=locate();
+    if(!match){toggle.click();toggle.click();match=locate();}
+    if(!match)return;
+    if(inlineDetail)inlineDetail.focusBack=invoker;
+    match.open=true;
+    const summary=match.firstElementChild;
+    summary.focus({preventScroll:true});summary.scrollIntoView({block:'center',inline:'nearest'});
+  }
   function changeHighlights(steps,shown,compact=false){
     const groups=Model.fields(steps).map(g=>({...g,fields:g.fields.filter(f=>f.change!=='unchanged')})).filter(g=>g.fields.length);
     const maps=Model.mappings(steps).filter(m=>m.change!=='unchanged');
@@ -858,8 +876,11 @@ if(typeof module!=='undefined')module.exports=Model;
       const n=groups.reduce((sum,g)=>sum+g.fields.length,0);
       brief.append(el('h3',null,t('Zmenené polia: ','Changed fields: ')+n));
       if(!compact){
-        brief.append(add(el('div','impact-cards'),...groups.slice(0,4).map(g=>add(el('div','impact-group'),
-          el('strong',null,g.label),el('small',null,t('Počet zmien: ','Changes: ')+g.fields.length)))));
+        brief.append(add(el('div','impact-cards'),...groups.slice(0,4).map(g=>{
+          const pick=button(g.label+' · '+t('Počet zmien: ','Changes: ')+g.fields.length,e=>revealFieldGroup(e.currentTarget,g.id));
+          pick.className='impact-group';pick.replaceChildren(el('strong',null,g.label),el('small',null,t('Počet zmien: ','Changes: ')+g.fields.length));
+          return pick;
+        })));
         if(groups.length>4)brief.append(el('p','meta',t('Ďalšie skupiny v technickom detaile: ','More groups in technical details: ')+(groups.length-4)));
       }
     }
@@ -1115,9 +1136,10 @@ if(typeof module!=='undefined')module.exports=Model;
   let inlineDetail=null, inspectorId=0;
   function closeStepDetail(restore=false){
     if(!inlineDetail)return;
-    const {anchor,section,scroll}=inlineDetail;inlineDetail=null;
+    const {anchor,section,scroll,focusBack}=inlineDetail;inlineDetail=null;
     section.remove();anchor.setAttribute('aria-expanded','false');
-    if(restore&&anchor.isConnected){anchor.focus({preventScroll:true});view.scrollTop=scroll;}
+    const returnTo=focusBack?.isConnected?focusBack:anchor;
+    if(restore&&returnTo.isConnected){returnTo.focus({preventScroll:true});view.scrollTop=scroll;}
   }
   function detailToggle(step,rev,match,host){
     const text=t('Technické detaily','Technical details');
@@ -1207,6 +1229,7 @@ if(typeof module!=='undefined')module.exports=Model;
         }
         const off=hits.filter(f=>f.change!=='unchanged').length;
         const group=detailsBox(g.label+' · '+hits.length+'/'+g.fields.length,table,!!search.value.trim()||groups.length===1);
+        group.dataset.fieldGroup=g.id;
         group.firstElementChild.append(el('small',null,msg(g.scope)+' · '+t('Zmenené polia: ','Changed fields: ')+off));
         list.append(group);
       }
