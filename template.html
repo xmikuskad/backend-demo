@@ -838,7 +838,8 @@ if(typeof module!=='undefined')module.exports=Model;
     return v;
   }
   function quickFacts(s){
-    const values=[...s.facts,...s.request,...s.response].slice(0,2);
+    const infrastructureId=/^(?:request|trace|correlation|span)[_. -]?id$/i;
+    const values=[...s.facts,...s.request,...s.response].filter(f=>!infrastructureId.test(f.name)).slice(0,2);
     return values.map(f=>f.label+': '+(f.origin==='unknown'?msg('unknown'):(typeof f.value==='object'&&f.value!==null?t('Štruktúra','Structured value'):fmt(f.value))));
   }
   function mappingOutput(m,rev,summary=false){
@@ -886,7 +887,15 @@ if(typeof module!=='undefined')module.exports=Model;
     }
     return brief;
   }
-  function branchChoices(rev,s,parent){
+  function decisionPresentationKey(rev,step){
+    const d=step.decision;
+    if(!d)return null;
+    const g=feature.branchGraph[rev];
+    if(!g||!d.nodeId)return JSON.stringify([d.rule,d.expression,d.selectedEdgeId]);
+    const links=g.edges.filter(e=>e.from===d.nodeId).map(e=>[e.id,e.label,e.condition,g.nodes.find(n=>n.id===e.to)?.label]);
+    return JSON.stringify([d.rule,d.expression,d.selectedEdgeId,links]);
+  }
+  function branchChoices(rev,s,parent,alternate=null){
     const d=s.decision,g=feature.branchGraph[rev];
     if(!d)return;
     if(!d.nodeId||!g){parent.append(el('div','branch-drawer-title',d.rule));return;}
@@ -905,6 +914,10 @@ if(typeof module!=='undefined')module.exports=Model;
       const more=detailsBox(t('Ostatné možnosti: ','Other choices: ')+others.length,alternate);more.className='branch-more';route.append(more);
     }
     route.append(button(t('Zobraziť vetvy','Show branches'),e=>showGraph(e.currentTarget,rev,s)));
+    if(alternate){
+      const other=rev==='after'?'before':'after';
+      route.append(button(t('Vetvy druhej verzie','Branches in the other revision'),e=>showGraph(e.currentTarget,other,alternate)));
+    }
     parent.append(route);
   }
   function renderStory(shown){
@@ -928,15 +941,21 @@ if(typeof module!=='undefined')module.exports=Model;
         if(!step.decision&&description&&(!b||!a||b.description===a.description))item.append(el('p','story-lead',description));
         const highlights=changeHighlights([b,a],shown);
         if(highlights)item.append(highlights);
-        const same=b&&a&&!b.decision&&!a.decision&&stepRoute(b)===stepRoute(a)&&b.type===a.type&&
+        const same=b&&a&&decisionPresentationKey('before',b)===decisionPresentationKey('after',a)&&stepRoute(b)===stepRoute(a)&&b.type===a.type&&
           b.businessLabel===a.businessLabel&&b.operation.path===a.operation.path&&b.operation.method===a.operation.method&&
           b.operation.httpStatus===a.operation.httpStatus&&b.businessStatus===a.businessStatus&&b.technicalStatus===a.technicalStatus&&
           b.parallelGroup===a.parallelGroup&&JSON.stringify(quickFacts(b))===JSON.stringify(quickFacts(a))&&
           b.description===a.description;
         if(same||shown.length===1){
           item.append(briefStep(step));
-          if(same)item.append(el('span','meta',t('Spoločný krok pre obe verzie','Shared step across both revisions')));
-          if(shown.length===1)branchChoices(rev,step,item);
+          if(same)item.append(el('span','meta',highlights
+            ?t('Rovnaký krok, zmenené údaje','Same step, different data')
+            :t('Rovnaký krok v oboch verziách','Same step in both revisions')));
+          if(same||shown.length===1){
+            const alternate=same&&b.decision?.nodeId&&feature.branchGraph.before&&
+              JSON.stringify(feature.branchGraph.before)!==JSON.stringify(feature.branchGraph.after)?b:null;
+            branchChoices(rev,step,item,alternate);
+          }
           if(quickFacts(step).length)item.append(add(el('div','chips'),...quickFacts(step).map(chip)));
 
         }else{
