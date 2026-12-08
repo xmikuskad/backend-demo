@@ -184,6 +184,58 @@ pre{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}
 .inspect-context dt{font-weight:600}
 .inspect-context dd,.step-inspector dd{margin-inline-start:12px}
 @media(max-width:620px){.step-inspector{padding:9px}.inspect-columns{grid-template-columns:minmax(0,1fr)}.step-inspector .compared-values{font-size:.83rem}}
+
+/* Editorial presentation: a current chapter, optional history and an outcome. */
+:root{--bg:#f4ede0;--plane:#faf5eb;--surface:#fffaf0;--line:#d6c3a6;--ink:#332418;--sub:#674f3a;--accent:#8a3c19;--active:#f2e3ca;--added:#27613e;--modified:#83500d;--removed:#a22d36;--shadow:0 12px 28px #482e2224;--editorial:Georgia,'Times New Roman',serif;--hero:#efe0c6}
+@media(prefers-color-scheme:dark){:root{--bg:#211b16;--plane:#251e18;--surface:#30261d;--line:#735b43;--ink:#fff1dc;--sub:#e1c4a3;--accent:#ffaf7c;--active:#423124;--added:#a4deb4;--modified:#ffce89;--removed:#ffa5a6;--hero:#392b21;--shadow:0 12px 26px #0008}}
+#top,#bottom{padding:7px clamp(8px,2vw,24px)}
+#top button,#bottom button,#bottom select{border-radius:7px}
+.site-return{display:inline-flex;align-items:center;min-height:36px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:.84rem;font-weight:700;text-decoration:none}
+.site-return:hover{background:var(--active);border-color:var(--accent)}
+.scene-top{width:min(1120px,calc(100% - 48px));margin-inline:auto;padding-inline:0;gap:8px;font-size:.81rem}
+.scene-top .chip,.story-participants .chip{border-color:var(--line);color:var(--sub)}
+.intro,.story{width:min(1120px,calc(100% - 48px))}
+.intro{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,.75fr);gap:22px;margin-block:clamp(28px,8vh,92px) 25px;padding:clamp(20px,4vw,47px);border:1px solid var(--line);border-radius:22px;background:var(--hero)}
+.intro .context,.editorial-kicker,.story-side>strong,.result-title{font:740 .75rem/1.35 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.065em;color:var(--sub)}
+.intro h1,.story-step.current h2,.outcome>strong{font-family:var(--editorial);letter-spacing:-.043em;font-weight:750;color:var(--ink)}
+.intro h1{font-size:clamp(2.15rem,5.9vw,5.1rem);line-height:1.04;max-width:16ch;margin-block:9px 13px}
+.intro p{font-size:1.05rem;margin-bottom:16px}
+.intro-aside{align-self:center;display:grid;gap:8px;padding:17px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.intro-aside .story-participants{margin:0}
+.intro-start,.story-actions .intro-start{padding:8px 13px;background:#783817;border-color:#783817;color:#fff4e3;min-height:42px}
+.intro-start:hover:not(:disabled){background:#5b2812;border-color:#5b2812;color:#fff}
+.story{display:grid;gap:10px;padding-block:4px 14px}
+.story-roster{margin:0}
+.story-step.current{padding:clamp(15px,2.4vw,28px);gap:9px;border:1px solid var(--line);border-inline-start:5px solid var(--accent);border-radius:12px;background:var(--surface)}
+.story-step.current h2{font-size:clamp(1.7rem,3.8vw,3.45rem);line-height:1.05}
+.story-lead{font-size:1.04rem;line-height:1.45;max-width:73ch}
+.story-sides{gap:9px;margin-block:2px}
+.story-side{gap:7px;padding:10px;border-radius:8px;background:var(--plane)}
+.story-side.after{background:var(--active);border-color:var(--line)}
+.story-actions{gap:8px;margin-top:3px}
+.story-actions .inspector-toggle{min-height:38px}
+.story-history{margin:0;background:var(--surface);padding:8px 12px;border-radius:8px}
+.story-history[open] .story-steps{margin-top:7px}
+.story-history .story-step{padding:5px 9px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.story-history .story-step:has(.step-inspector)>.step-inspector{flex-basis:100%}
+.story .outcomes{margin:0}
+.story>.result-title{margin:1px 5px -5px}
+.story .outcome{padding:12px;background:var(--hero);display:grid;gap:4px;align-content:start}
+.outcome>strong{font-size:clamp(1.4rem,3.2vw,2.15rem);line-height:1.08;overflow-wrap:anywhere}
+.story .outcome>h3{margin:0;font-size:.85rem}
+.story .outcome dt,.story .outcome dd{margin-block:0}
+.inspect-field-groups>details{background:var(--plane);padding:7px 10px}
+.inspect-field-groups>details>summary{min-height:25px}
+.inspect-field-groups>details>summary small{display:block;color:var(--sub);padding-inline-start:14px;font-weight:450}
+.mapping-compare>.inspect-side:last-child.mapping-added{background:var(--active)}
+@media(max-width:700px){.intro,.story,.scene-top{width:calc(100% - 24px)}
+ .intro{grid-template-columns:minmax(0,1fr);margin-block:20px;gap:14px}
+ .intro h1{font-size:clamp(2rem,10vw,3.3rem)}
+ .intro-aside{padding:10px}
+ .story-step.current{padding:11px}
+ .story .outcome{padding:8px}
+ #top .site-return{min-height:34px}
+}
   </style>
 </head>
 <body>
@@ -520,6 +572,7 @@ if(typeof module!=='undefined')module.exports=Model;
     if(detailKey&&!revisionGap){
       const matching=[...canvas.querySelectorAll('.inspector-toggle')].filter(b=>b.dataset.matchKey===detailKey);
       const target=matching.find(b=>b.dataset.detailRevision===detailRev)??matching[0];
+      const history=target?.closest('.story-history');if(history)history.open=true;
       target?.click();
     }
   }
@@ -588,6 +641,8 @@ if(typeof module!=='undefined')module.exports=Model;
       const b=ctl(modes,m,msg(m),()=>switchRevision(m));b.setAttribute('aria-pressed',mode===m);
     }
     top.append(modes);
+    const siteNav=$('site-navigation');
+    if(siteNav instanceof HTMLTemplateElement)top.append(siteNav.content.cloneNode(true));
     ctl(bottom,'reset',t('Na začiatok','Reset'),()=>manual(0),'|◀');
     ctl(bottom,'prev',t('Predchádzajúci krok','Previous step'),()=>manual(position-1),'◀');
     ctl(bottom,'play',t('Prehrať','Play'),play,t('▶ Prehrať','▶ Play'));
@@ -707,12 +762,14 @@ if(typeof module!=='undefined')module.exports=Model;
     const block=el('section','intro');
     const start=button(t('Ukázať prvý krok','Show first step'),()=>advanceStory(1),t('Ukázať prvý krok →','Show first step →'));
     start.className='intro-start';
-    block.append(el('div','context',feature.title+' · '+msg(mode)),el('h1',null,scenario.title),
-      el('p',null,mode==='compare'?t('Zisti, čo sa mení medzi verziami. Detaily sú pri jednotlivých krokoch.','See what changes between revisions. Details are available at each step.'):
-        t('Prejdi si spracovanie krok za krokom.','Walk through this scenario one step at a time.')),start);
+    const storyName=el('div','context',feature.title+' · '+msg(mode));
+    const narrative=scenario.description||t('Prejdi si spracovanie krok za krokom.','Walk through the scenario step by step.');
+    const lead=add(el('div'),storyName,el('h1',null,scenario.title),el('p',null,narrative),start);
     const actors=roster(activeRevs);
-    if(actors.childNodes.length){actors.setAttribute('aria-label',t('Zapojené systémy','Participating systems'));block.append(actors);}
-    return block;
+    const atAGlance=add(el('aside','intro-aside'),el('strong','editorial-kicker',t('V tomto príbehu','In this story')),
+      el('div',null,t('Počet krokov: ','Steps: ')+schedule.length));
+    if(actors.childNodes.length){actors.setAttribute('aria-label',t('Zapojené systémy','Participating systems'));atAGlance.append(actors);}
+    return add(block,lead,atAGlance);
   }
   function advanceStory(index){
     manual(index);
@@ -760,7 +817,7 @@ if(typeof module!=='undefined')module.exports=Model;
     const story=el('section','story');
     const participants=roster(shown);
     participants.className='story-participants story-roster';story.append(participants);
-    const history=el('ol','story-steps');story.append(history);
+    const main=el('ol','story-steps'),history=el('ol','story-steps');story.append(main);
     for(let i=0;i<position;i++){
       const row=schedule[i],b=row.before,a=row.after,step=a??b,rev=a?'after':'before',current=i===position-1;
       const item=el('li','story-step '+(current?'current':'prior'));
@@ -773,32 +830,35 @@ if(typeof module!=='undefined')module.exports=Model;
       if(shown.length===2&&(!b||!a))meta.append(chip(b?t('Len pred zmenou','Before only'):t('Len po zmene','After only')));
       if(current){item.append(meta,heading);}else item.append(add(el('div','story-meta'),el('span',null,String(i+1)),heading,mark(step.change)));
       if(current){
+        if(!step.decision&&step.description&&(!b||!a||b.description===a.description))item.append(el('p','story-lead',step.description));
         const groups=Model.fields([b,a]);
         const cnt={added:0,modified:0,removed:0,unchanged:0};
         for(const g of groups)for(const f of g.fields)cnt[f.change]++;
-        const diff=changes.slice(0,3).filter(c=>cnt[c]).map(c=>symbols[c]+cnt[c]).join(' · ');
+        const changedCount=cnt.added+cnt.modified+cnt.removed;
         const maps=Model.mappings([b,a]).filter(m=>m.change!=='unchanged');
-        if(diff||maps.length)item.append(el('div','story-meta',[diff,maps.length?t('Zmenené mapovania: ','Changed mappings: ')+maps.length:''].filter(Boolean).join(' · ')));
+        if(changedCount||maps.length)item.append(add(el('div','chips'),
+          changedCount?chip(t('Zmenené polia: ','Changed fields: ')+changedCount):null,
+          maps.length?chip(t('Zmenené mapovania: ','Changed mappings: ')+maps.length):null));
         const same=b&&a&&!b.decision&&!a.decision&&stepRoute(b)===stepRoute(a)&&b.type===a.type&&
           b.businessLabel===a.businessLabel&&b.operation.path===a.operation.path&&b.operation.method===a.operation.method&&
           b.operation.httpStatus===a.operation.httpStatus&&b.businessStatus===a.businessStatus&&b.technicalStatus===a.technicalStatus&&
           b.parallelGroup===a.parallelGroup&&JSON.stringify(quickFacts(b))===JSON.stringify(quickFacts(a))&&
-          !(['state_change','calculation'].includes(b.type)&&b.description!==a.description);
+          b.description===a.description;
         if(same||shown.length===1){
           item.append(briefStep(step));
           if(same)item.append(el('span','meta',t('Spoločný krok pre obe verzie','Shared step across both revisions')));
           if(shown.length===1)branchChoices(rev,step,item);
           if(quickFacts(step).length)item.append(add(el('div','chips'),...quickFacts(step).map(chip)));
-          if(['state_change','calculation'].includes(step.type))item.append(el('div',null,step.description));
+
         }else{
           const columns=el('div','story-sides');
           for(const [which,s] of [['before',b],['after',a]]){
-            const card=add(el('div','story-side'),el('strong',null,msg(which)));
+            const card=add(el('div','story-side '+which),el('strong',null,msg(which)));
             if(s){
               if(s.businessLabel&&s.businessLabel!==step.businessLabel)card.append(el('span',null,s.businessLabel));
               card.append(briefStep(s));
               if(quickFacts(s).length)card.append(add(el('div','chips'),...quickFacts(s).map(chip)));
-              if(['state_change','calculation'].includes(s.type))card.append(el('div',null,s.description));
+              if(!s.decision&&b&&a&&b.description!==a.description&&s.description)card.append(el('p',null,s.description));
               branchChoices(which,s,card);
             }else card.append(el('span','meta',t('Tento krok tu nie je.','No corresponding step.')));
             columns.append(card);
@@ -813,7 +873,7 @@ if(typeof module!=='undefined')module.exports=Model;
         next.className='intro-start story-next';actions.append(next);
       }
       actions.append(detailToggle(step,rev,[b,a],item));
-      item.append(actions);history.append(item);
+      item.append(actions);(current?main:history).append(item);
     }
     if(position===schedule.length){
       const o=el('div','outcomes');
@@ -823,7 +883,11 @@ if(typeof module!=='undefined')module.exports=Model;
         if(x.evidenceIds.length)card.append(button(t('Dôkazy výsledku','Outcome evidence'),e=>panel(t('Dôkazy výsledku','Outcome evidence'),e.currentTarget,()=>evidenceList(x.evidenceIds,rev))));
         o.append(card);
       }
-      story.append(o);
+      story.append(el('h2','result-title',t('Ako sa príbeh skončil','How the story ends')),o);
+    }
+    if(history.childElementCount){
+      const label=t('Predchádzajúce kroky','Previous steps')+' · '+history.childElementCount;
+      const disclosure=detailsBox(label,history);disclosure.className='story-history';story.append(disclosure);
     }
     canvas.append(story);
   }
@@ -1052,7 +1116,7 @@ if(typeof module!=='undefined')module.exports=Model;
     const sec=add(el('section','inspect-section'),el('h4',null,t('Polia','Fields')),
       el('p','meta',t('Zmenené polia: ','Changed fields: ')+changed+' / '+all.length));
     const search=searchBox(t('Vyhľadať pole alebo cestu','Find field or path'));
-    const filters=el('div','filters'),list=el('div'),status=el('p','meta');
+    const filters=el('div','filters'),list=el('div','inspect-field-groups'),status=el('p','meta');
     status.setAttribute('role','status');
     let filter=shown.length===2&&changed&&changed<all.length?'changed':'all';
     function update(){
@@ -1081,7 +1145,10 @@ if(typeof module!=='undefined')module.exports=Model;
           });
           tbody.append(add(el('tr'),th,...cells));
         }
-        list.append(detailsBox(g.label+' · '+msg(g.scope)+' · '+hits.length+'/'+g.fields.length,table,!!search.value.trim()||list.childNodes.length===0));
+        const off=hits.filter(f=>f.change!=='unchanged').length;
+        const group=detailsBox(g.label+' · '+hits.length+'/'+g.fields.length,table,!!search.value.trim()||groups.length===1);
+        group.firstElementChild.append(el('small',null,msg(g.scope)+' · '+t('Zmenené polia: ','Changed fields: ')+off));
+        list.append(group);
       }
       status.textContent=visible?t('Zobrazené polia: ','Fields shown: ')+visible+' / '+all.length:t('Žiadne zodpovedajúce polia.','No matching fields.');
       for(const b of filters.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
