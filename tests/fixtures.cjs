@@ -2,6 +2,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
 const root=path.join(__dirname,'..');
 const shell=fs.readFileSync(path.join(root,'template.html'),'utf8');
 const embedded=shell.split('<script>')[1].split('</script>')[0];
@@ -159,10 +160,35 @@ const caseData={schemaVersion:'2.0',title:'Illustrative backend sprint demo',sub
   summary:{businessValue:'Illustrative',highlights:[],limitations:[]},
   features:[makeFeat('complex','Complex feature',Array.from({length:15},(_,i)=>mkLong(i,false)),makeGraph(15)),
     makeFeat('stress','Stress feature',Array.from({length:50},(_,i)=>mkLong(i,true)),graph),newApi,oneField,ordered,mappingOnly,logicOnly,unknown]};
-function embed(input){
+// The same illustrative fields as the visual brainstorm, now using the real player contract.
+const storyFieldData=[["Platba","Kanonická mena","payment.currency","request.currency","UPPER(request.currency)","eur","EUR"],["Platba","Suma v centoch","payment.amountMinor","request.amount","ROUND(amount × 100)","125.50","12550"],["Platba","Referenčné číslo","payment.reference","request.reference","TRIM(reference)"," INV-042 ","INV-042"],["Platba","Typ spracovania","payment.executionType","request.priority","priority == HIGH ? INSTANT : STANDARD","STANDARD","INSTANT"],["Platba","Dátum spracovania","payment.executionDate","request.valueDate + calendar","NEXT_BUSINESS_DAY(valueDate)","2026-12-05","2026-12-07"],["Príjemca","Krajina účtu","beneficiary.country","request.override + customer.country","override ?? customer.country","SK","CZ"],["Príjemca","Meno príjemcu","beneficiary.name","request.beneficiary.name","TRIM(name)"," Eva Nováková ","Eva Nováková"],["Príjemca","Formát účtu","beneficiary.iban","request.beneficiary.iban","REMOVE_SPACES(iban)","CZ65 0800 … 1234","CZ650800…1234"],["Príjemca","Identifikátor banky","beneficiary.bankCode","request.beneficiary.iban","TAKE_BANK_CODE(iban)"," — ","0800"],["Príjemca","Typ príjemcu","beneficiary.type","request.beneficiary.registrationId","registrationId ? BUSINESS : PERSON","PERSON","BUSINESS"],["Kontroly","Limit prevodu","checks.limitMinor","limits.dailyLimit","ROUND(dailyLimit × 100)","500.00","50000"],["Kontroly","Výsledok limitu","checks.limitResult","payment.amountMinor + checks.limitMinor","amountMinor <= limitMinor ? PASS : BLOCK","UNCHECKED","PASS"],["Kontroly","Riziková trieda","checks.riskBand","risk.score","score >= 70 ? HIGH : STANDARD","LOW","HIGH"],["Kontroly","Režim overenia","checks.verification","checks.riskBand","riskBand == HIGH ? MANUAL : AUTO","AUTO","MANUAL"],["Kontroly","Overenie príjemcu","checks.payeeMatch","directory.match","directory.match ?? UNKNOWN","NOT_RUN","MATCH"],["Odoslanie","Cieľový kanál","routing.channel","payment.executionType","executionType == INSTANT ? FAST : BATCH","BATCH","FAST"],["Odoslanie","Idempotentný kľúč","routing.idempotencyKey","request.id + tenant.id","tenant.id + ':' + request.id","P-042","SK01:P-042"],["Odoslanie","Počet opakovaní","routing.retryLimit","policy.retryLimit","MIN(retryLimit, 3)","5","3"],["Odoslanie","Časový limit","routing.timeoutMs","policy.timeoutSeconds","timeoutSeconds × 1000","8","8000"],["Odoslanie","Verzia správy","routing.schemaVersion","connector.capabilities","supportsV2 ? v2 : v1","v1","v2"]];
+const storyGroups=[...new Set(storyFieldData.map(row=>row[0]))].map((name,i)=>({
+  id:'transfer-group-'+i,label:name,scope:'integration_request',
+  fields:storyFieldData.filter(row=>row[0]===name).map(([,label,path,source,rule,oldValue,newValue])=>({
+    path,label,change:'modified',evidenceIds:['E1'],
+    before:{...value('present',oldValue),constraints:[],source},
+    after:{...value('present',newValue),constraints:[],source:source+' → '+rule},
+  }))
+}));
+const transferStory={
+  ...makeFeat('transfer-story','Príprava prevodu · 20 zmien',[
+    scenario('Príprava prevodu pre konektor',
+      makeRun([op('prepare-transmission','modified',{from:'p1',to:'p2',type:'api_request',
+        title:'Prepare transfer payload',businessLabel:'Backend pripraví odchádzajúci prevod',
+        description:'Konektor dostáva pôvodné hodnoty bez nových pravidiel mapovania.',
+        fieldGroups:storyGroups})],'Správa v pôvodnom formáte'),
+      makeRun([op('prepare-transmission','modified',{from:'p1',to:'p2',type:'api_request',
+        title:'Prepare transfer payload',businessLabel:'Backend pripraví odchádzajúci prevod',
+        description:'Pravidlá spresnia sumu, údaje príjemcu, kontroly aj údaje pre konektor.',
+        fieldGroups:storyGroups})],'Správa pripravená v jednotnom formáte'),
+      {category:'Mapovanie prevodu',description:'Dvadsať zmenených polí v štyroch skupinách. Najprv dopad, potom jednotlivé hodnoty.'})
+  ]),
+  participants:[{id:'p1',label:'Platobná služba',kind:'backend',description:'Pripraví správu'},{id:'p2',label:'Platobný konektor',kind:'external',description:'Prevezme pripravenú správu'}]
+};
+function embed(input,template=shell){
   const json=JSON.stringify(input).replace(/[<>&\u2028\u2029]/g,k=>'\\u'+k.charCodeAt(0).toString(16).padStart(4,'0'));
-  assert.equal((shell.match(/__DEMO_DATA_JSON__/g)||[]).length,1);
-  return shell.replace('__DEMO_DATA_JSON__',()=>json);
+  assert.equal((template.match(/__DEMO_DATA_JSON__/g)||[]).length,1);
+  return template.replace('__DEMO_DATA_JSON__',()=>json);
 }
 assert.equal(Model.validate(caseData),caseData);
 const pair=ordered.scenarios[0];let c=Model.compare(pair.before.steps,pair.after.steps);
@@ -188,8 +214,24 @@ if(process.argv[2]){
     assert.ok(dir,'Pages output directory required');
     fs.mkdirSync(dir,{recursive:true});
     const sample={...caseData,title:'Backend demo · Ilustračná platba',subtitle:'Syntetický príklad',language:'sk',features:[guide,...caseData.features.filter(f=>f.id!=='stress')]};
-    Model.validate(sample);
-    fs.writeFileSync(path.join(dir,'index.html'),embed(sample));
+    const primary={...sample,features:[guide,transferStory,...sample.features.slice(1)]};
+    Model.validate(primary);
+    const navigation='<template id="site-navigation"><a class="site-return" href="./legacy/">Pôvodný dizajn</a></template>';
+    const primaryHtml=embed(primary).replace('  <script id="demo-data"', navigation+'\n  <script id="demo-data"');
+    fs.writeFileSync(path.join(dir,'index.html'),primaryHtml);
+    const legacyTemplate=fs.readFileSync(path.join(root,'legacy','template.html'),'utf8');
+    const original=embed(sample,legacyTemplate);
+    const readPayload=html=>JSON.parse(html.split('<script id="demo-data" type="application/json">')[1].split('</script>')[0]);
+    const oldFeatures=readPayload(original).features;
+    const newFeatures=readPayload(primaryHtml).features.filter(f=>f.id!==transferStory.id);
+    assert.deepEqual(newFeatures,oldFeatures,'All legacy scenarios and their data must be present in the new design');
+    console.log('Legacy parity: '+oldFeatures.length+' features / '+oldFeatures.flatMap(f=>f.scenarios).length+' scenarios.');
+    assert.equal(createHash('sha256').update(original).digest('hex'),'54e105e32d745a407d336e7e9213f6bc702cb8ac15b8e15f501013b9ff8ec745','Original player must be byte-identical');
+    const legacyDir=path.join(dir,'legacy');
+    fs.mkdirSync(legacyDir,{recursive:true});
+    fs.writeFileSync(path.join(legacyDir,'player.html'),original);
+    fs.copyFileSync(path.join(root,'legacy','index.html'),path.join(legacyDir,'index.html'));
+    fs.cpSync(path.join(root,'brainstorm'),path.join(dir,'brainstorm'),{recursive:true});
   } else {
   const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true});
   for(const [name,html] of [['demo',embed(caseData)],['hostile',embed(hostileData)],['unsafe',embed(unsafe)],['invalid',shell.replace('__DEMO_DATA_JSON__','{invalid')],['badref',embed(bad)]])fs.writeFileSync(path.join(dir,name+'.html'),html);

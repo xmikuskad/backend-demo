@@ -1,6 +1,9 @@
 """Browser acceptance for the real, file:// offline entry point. No backend requests."""
 import os
 from datetime import datetime, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from pathlib import Path
 import shutil
 import subprocess
@@ -362,5 +365,44 @@ with tempfile.TemporaryDirectory() as temp:
         page.clock.run_for(110)
         expect(progress).to_have_text("3 / 4")
         page.close()
+        # Test directory routes just as Pages serves them. The playback suite above remains file://.
+        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(local / "site")))
+        Thread(target=server.serve_forever, daemon=True).start()
+        for viewport in [{"width": 1440, "height": 900}, {"width": 390, "height": 844}]:
+            page = browser.new_page(viewport=viewport, reduced_motion="reduce")
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            expect(page.locator(".intro-aside")).to_be_visible()
+            page.get_by_role("link", name="Pôvodný dizajn").click()
+            expect(page.get_by_role("link", name="Nový dizajn")).to_be_visible()
+            legacy = page.frame_locator('iframe[title="Pôvodný prehrávač"]')
+            expect(legacy.get_by_role("heading", name="Platba nad limitom")).to_be_visible()
+            expect(legacy.locator(".intro-aside")).to_have_count(0)
+            legacy.get_by_role("button", name="Ukázať prvý krok").click()
+            expect(legacy.locator("#progress")).to_have_text("1 / 4")
+            page.get_by_role("link", name="Nový dizajn").click()
+            expect(page.locator(".intro-aside")).to_be_visible()
+            page.get_by_role("button", name="Ukázať prvý krok").click()
+            page.locator(".story-next").click()
+            expect(page.locator(".story-history")).not_to_have_attribute("open", "")
+            expect(page.get_by_role("heading", name="Klient zadá platbu")).not_to_be_visible()
+            page.get_by_text("Predchádzajúce kroky · 1", exact=True).click()
+            expect(page.get_by_role("heading", name="Klient zadá platbu")).to_be_visible()
+            expect(page.get_by_text("Ako sa príbeh skončil", exact=True)).to_have_count(0)
+            page.locator("#end").click()
+            expect(page.get_by_text("Ako sa príbeh skončil", exact=True)).to_be_visible()
+            open_feature(page, "Príprava prevodu · 20 zmien")
+            page.get_by_role("button", name="Ukázať prvý krok").click()
+            expect(page.get_by_text("Zmenené polia: 20", exact=True)).to_be_visible()
+            page.locator(".story-step.current").get_by_role("button", name="Detail kroku").click()
+            inspector = page.locator(".step-inspector")
+            expect(inspector.locator(".inspect-field-groups > details")).to_have_count(4)
+            expect(inspector.locator(".inspect-field-groups > details[open]")).to_have_count(0)
+            inspector.get_by_role("searchbox", name="Vyhľadať pole alebo cestu").fill("riskBand")
+            expect(inspector.get_by_text("checks.riskBand", exact=True)).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            capture(page, str(viewport["width"]), "story-twenty-fields")
+            page.close()
+        server.shutdown()
+        server.server_close()
         browser.close()
 print(f"Passed functional offline browser tests and captured two viewport sizes: {OUT}")
