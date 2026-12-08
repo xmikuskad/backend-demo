@@ -1,6 +1,9 @@
 """Browser acceptance for the real, file:// offline entry point. No backend requests."""
 import os
 from datetime import datetime, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from pathlib import Path
 import shutil
 import subprocess
@@ -362,9 +365,12 @@ with tempfile.TemporaryDirectory() as temp:
         page.clock.run_for(110)
         expect(progress).to_have_text("3 / 4")
         page.close()
+        # Test directory routes just as Pages serves them. The playback suite above remains file://.
+        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(local / "site")))
+        Thread(target=server.serve_forever, daemon=True).start()
         for viewport in [{"width": 1440, "height": 900}, {"width": 390, "height": 844}]:
             page = browser.new_page(viewport=viewport, reduced_motion="reduce")
-            page.goto((local / "site" / "index.html").as_uri())
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
             expect(page.locator(".intro-aside")).to_be_visible()
             page.get_by_role("link", name="Pôvodný dizajn").click()
             expect(page.get_by_role("link", name="Nový dizajn")).to_be_visible()
@@ -396,5 +402,7 @@ with tempfile.TemporaryDirectory() as temp:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             capture(page, str(viewport["width"]), "story-twenty-fields")
             page.close()
+        server.shutdown()
+        server.server_close()
         browser.close()
 print(f"Passed functional offline browser tests and captured two viewport sizes: {OUT}")
