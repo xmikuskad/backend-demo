@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         rows=json.loads(page.locator("#data").text_content())
         assert len(rows)==len(set(row[2] for row in rows))==20
         assert all(row[5]!=row[6] for row in rows)
-        expect(page.get_by_role("button", name="Kanonická mena")).to_have_attribute("aria-pressed","true")
+        expect(page.get_by_role("button", name="Suma v centoch")).to_have_attribute("aria-pressed","true")
         expect(page.locator(".picker button")).to_have_count(20)
         page.get_by_role("button", name="Verzia správy").click()
         expect(page.locator(".map-detail")).to_contain_text("supportsV2 ? v2 : v1")
