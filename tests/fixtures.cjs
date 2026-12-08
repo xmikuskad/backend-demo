@@ -217,9 +217,15 @@ if(process.argv[2]){
     const primary={...sample,features:[guide,transferStory,...sample.features.slice(1)]};
     Model.validate(primary);
     const navigation='<template id="site-navigation"><a class="site-return" href="./legacy/">Pôvodný dizajn</a></template>';
-    fs.writeFileSync(path.join(dir,'index.html'),embed(primary).replace('  <script id="demo-data"', navigation+'\n  <script id="demo-data"'));
+    const primaryHtml=embed(primary).replace('  <script id="demo-data"', navigation+'\n  <script id="demo-data"');
+    fs.writeFileSync(path.join(dir,'index.html'),primaryHtml);
     const legacyTemplate=fs.readFileSync(path.join(root,'legacy','template.html'),'utf8');
     const original=embed(sample,legacyTemplate);
+    const readPayload=html=>JSON.parse(html.split('<script id="demo-data" type="application/json">')[1].split('</script>')[0]);
+    const oldFeatures=readPayload(original).features;
+    const newFeatures=readPayload(primaryHtml).features.filter(f=>f.id!==transferStory.id);
+    assert.deepEqual(newFeatures,oldFeatures,'All legacy scenarios and their data must be present in the new design');
+    console.log('Legacy parity: '+oldFeatures.length+' features / '+oldFeatures.flatMap(f=>f.scenarios).length+' scenarios.');
     assert.equal(createHash('sha256').update(original).digest('hex'),'54e105e32d745a407d336e7e9213f6bc702cb8ac15b8e15f501013b9ff8ec745','Original player must be byte-identical');
     const legacyDir=path.join(dir,'legacy');
     fs.mkdirSync(legacyDir,{recursive:true});
